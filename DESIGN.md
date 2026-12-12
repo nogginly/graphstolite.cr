@@ -510,6 +510,7 @@ flowchart TD
    flag, and the model decides whether to trust the memory. `update` clears it.
    This is the one place the content layer writes to space nodes.
 4. **The caller chunks.** `ingest(uri, chunks)` takes chunks the caller split,
+   as any `Indexable(String)`,
    because good boundaries depend on the content (headings, functions, pages)
    and the harness knows what it is ingesting. `ingest(uri, content)` splits
    plain text into paragraphs as a convenience. Boundaries should follow

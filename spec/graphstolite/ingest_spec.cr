@@ -136,6 +136,14 @@ Spectator.describe "Graphstolite::Graph#ingest" do
     expect(report.added).to eq(2)
   end
 
+  it "accepts any indexable collection of chunks, in order" do
+    graph.ingest(uri, Deque{"one", "two"})
+    expect(bodies).to eq(%w[one two])
+
+    report = graph.ingest(uri, {"one", "two"})
+    expect(report.unchanged).to be_true
+  end
+
   it "splits plain text at blank lines, ignoring extra whitespace" do
     graph.ingest(uri, "  one  \n\n\n two \n \nthree")
     expect(bodies).to eq(%w[one two three])

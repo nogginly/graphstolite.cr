@@ -17,8 +17,8 @@ module Graphstolite
       ingest(uri, content.split(/\n\s*\n/).map(&.strip).reject(&.empty?), title)
     end
 
-    # Ingests *chunks* from *uri* into shared content: one Document node and
-    # one Chunk node per chunk, linked by `part_of` and `next`, with `space`
+    # Ingests *chunks*, in order, from *uri* into shared content: one Document
+    # node and one Chunk node per chunk, linked by `part_of` and `next`, with `space`
     # nil so every space sees them.
     #
     # The caller splits the content and is responsible for choosing a split
@@ -26,6 +26,11 @@ module Graphstolite
     # the content's structure (headings, functions, pages), not its size: with
     # fixed-size windows, a one-word edit shifts every later boundary, and every
     # later chunk, and every citation of it, looks changed.
+    #
+    # *chunks* is any ordered, sized collection (`Array`, `Deque`, `Slice`,
+    # `StaticArray`, a tuple); anything but an `Array` is copied into one.
+    # Ingest needs every chunk before it writes, so a lazy source is collected
+    # first, by the caller, with `to_a`.
     #
     # Re-ingesting compares with what is stored:
     # - The same content is a no-op.
@@ -37,8 +42,9 @@ module Graphstolite
     #   linking to it are flagged stale.
     #
     # Only new and changed texts are embedded, before the write transaction.
-    def ingest(uri : String, chunks : Array(String), title : String? = nil) : IngestReport
+    def ingest(uri : String, chunks : Indexable(String), title : String? = nil) : IngestReport
       check_word(uri, "uri")
+      chunks = chunks.to_a
       digest = Digest::SHA256.hexdigest(chunks.join("\u{1E}"))
       stored_hash, old = @adapter.read { |scope| {source_hash(scope, uri), stored_chunks(scope, uri)} }
       return IngestReport.new(uri, document_id(uri), true, old.size, 0, 0, 0, 0) if stored_hash == digest
