@@ -34,6 +34,11 @@ module Graphstolite
       @store.embedder.embed(text)
     end
 
+    # Embeds several texts, in one request where the embedder supports it.
+    def embed_all(texts : Array(String)) : Array(Vecstolite::Embedding)
+      texts.empty? ? [] of Vecstolite::Embedding : @store.embedder.embed_all(texts)
+    end
+
     # Adds an entry with a precomputed vector and returns its id. Joins an
     # open `transaction`.
     def add_entry(text : String, vector : Vecstolite::Embedding) : Int64

@@ -16,13 +16,9 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 
-1. **Ingest** (§10): chunk diff and staleness. Ingest is the content layer
-   (§4 rule 7): it alone writes content nodes and their edges, with `space`
-   null. Staleness flags citing nodes in every space. Add a `find` spec
-   that returns shared content, which needs ingested chunks with entries.
-2. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
-3. **Tool layer and skill** (§8).
-4. **CI workflow** using `make`.
+1. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
+2. **Tool layer and skill** (§8).
+3. **CI workflow** using `make`.
 
 ---
 
@@ -52,3 +48,11 @@ Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
     and `confidence`, alongside `hop_decay`.
 13. **Profile files from a directory.** Load project profiles from a folder,
     beside the built-ins (§5, "who defines profiles").
+14. **Remove a source.** Retire a source's document and chunks, flagging
+    citers, without ingesting empty content.
+15. **Profile `chunker` field.** Ingest writes shared content, which no single
+    space's profile governs, so it takes the chunker as an argument and the
+    profile field is unused. Remove it from profiles and the schema, or give
+    it a meaning.
+16. **More chunkers.** Only `paragraphs` exists; headings and fixed-size
+    windows are likely next.

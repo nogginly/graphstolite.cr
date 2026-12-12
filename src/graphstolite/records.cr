@@ -43,6 +43,12 @@ module Graphstolite
   record Description, space : String, profile : String, strict : Bool,
     kinds : Hash(String, Int64), relations : Hash(String, Int64), guidance : String
 
+  # What `Graph#ingest` did to a source. `unchanged` is true when the content
+  # matched the stored hash and nothing was written. `stale` counts nodes in
+  # any space newly flagged because a chunk they link to changed or went away.
+  record IngestReport, uri : String, document : Int64?, unchanged : Bool,
+    kept : Int32, changed : Int32, added : Int32, removed : Int32, stale : Int32
+
   # `Graph#add` created a new node.
   record Created, node : Node
 

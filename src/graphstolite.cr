@@ -9,6 +9,7 @@ require "./graphstolite/schema"
 require "./graphstolite/graph"
 require "./graphstolite/retrieval"
 require "./graphstolite/resolver"
+require "./graphstolite/ingest"
 
 module Graphstolite
   # :nodoc:

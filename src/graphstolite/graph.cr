@@ -203,6 +203,7 @@ module Graphstolite
     # change itself matters.
     #
     # When the kind embeds only its name, or nothing, the entry is kept.
+    # Updating clears the node's stale flag.
     def update(id : Int64, body : String) : Node
       node = node!(id)
       text = embed_text(node.kind, node.name, body)
@@ -212,10 +213,10 @@ module Graphstolite
         old_entry = owned_entry(scope, id)
         if (content = text) && (embedding = vector)
           entry_id = @adapter.add_entry(content, embedding)
-          scope.exec "UPDATE kg_node SET body = ?, entry_id = ? WHERE id = ?", body, entry_id, id
+          scope.exec "UPDATE kg_node SET body = ?, entry_id = ?, stale = 0 WHERE id = ?", body, entry_id, id
           old_entry.try { |entry| @adapter.delete_entry(entry) }
         else
-          scope.exec "UPDATE kg_node SET body = ? WHERE id = ?", body, id
+          scope.exec "UPDATE kg_node SET body = ?, stale = 0 WHERE id = ?", body, id
         end
       end
       node!(id)

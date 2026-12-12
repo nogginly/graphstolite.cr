@@ -497,12 +497,20 @@ flowchart TD
 
 1. **The source is the unit of invalidation.** Each source stores a content
    hash. A matching hash makes `ingest` a no-op.
-2. **Chunk-level diff.** Unchanged chunks keep their node ids and edges, so
-   citations from memories survive a re-ingest. Changed chunks keep the id and
-   get a new entry. Removed chunks are retired.
-3. **Citing nodes are flagged, not deleted.** A node with an edge into a retired
-   node gets `stale = 1`. `find` shows the flag, and the model decides whether
-   to trust the memory.
+2. **Chunk-level diff.** New chunks are paired with stored ones in two passes:
+   first by identical text (each stored chunk used once, so moved chunks keep
+   their ids), then, between consecutive identical pairs, the remaining chunks
+   in order, which are taken as edited in place. Unchanged and moved chunks
+   keep their node, entry and edges, so citations survive a re-ingest. Edited
+   chunks keep their node id and get a new entry. Unpaired new chunks are
+   added; unpaired stored chunks are retired with their edges. The `next`
+   chain is rebuilt each time. Only new and edited texts are embedded, before
+   the write transaction.
+3. **Citing nodes are flagged, not deleted.** A live node of any space with an
+   edge into an edited or retired chunk gets `stale = 1`. Edges into an edited
+   chunk stay live; edges into a retired one are retired. `find` returns the
+   flag, and the model decides whether to trust the memory. `update` clears it.
+   This is the one place the content layer writes to space nodes.
 4. **Programmatic sources reuse the rule.** A code profile re-parses a changed
    file and replaces that source's nodes the same way, with no chunk step.
 5. **Compaction.** Retiring and replacing tombstone entries. `maintain` returns
