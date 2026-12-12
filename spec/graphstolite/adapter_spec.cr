@@ -28,6 +28,13 @@ Spectator.describe Graphstolite::Adapter do
     expect(entries).to eq(1)
   end
 
+  # Resolution searches one kind in one space. If Vecstolite stopped routing
+  # sets this small to an exact scan, approximate search could miss an
+  # existing node and resolution would silently create duplicates.
+  it "routes a resolution-sized allowed set to the exact branch" do
+    expect(adapter.exact_search?(500)).to be_true
+  end
+
   it "refuses writes inside a read" do
     expect do
       adapter.read(&.exec("CREATE TABLE nope (x INTEGER)"))

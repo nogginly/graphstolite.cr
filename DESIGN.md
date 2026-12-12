@@ -249,10 +249,20 @@ Behaviour:
    entry. A kind that embeds its name refuses a node without one. Kinds not
    declared (open profiles) embed the body, else the name. `update` keeps the
    entry when the embedded text does not change.
-2. `resolve_by`, `match` and `ambiguous`: `add` first looks for an existing node
-   by exact name or alias (case-insensitive), then by vector similarity among
-   live nodes of that kind. At or above `match` it reuses the node. Between
-   `ambiguous` and `match` it returns candidates instead of choosing.
+2. `resolve_by`, `match` and `ambiguous`: `add` first looks for a live node of
+   the same kind in the same space, by exact name or alias (case-insensitive),
+   then by embedding similarity. At or above `match` it returns `Matched`, and
+   adds the call's links to that node without repeating existing edges; the
+   node's name, body and props are not changed. Candidates between `ambiguous`
+   and `match` return `Ambiguous` and nothing is written. `resolve: false` or
+   `supersedes:` always create. Kinds without `resolve_by` are never resolved
+   by `add`.
+   A link may name its target instead of giving an id. The name is resolved
+   the same way, or by exact name alone for kinds without `resolve_by`, and the
+   node is created if nothing matches. Its kind comes from the link, or from
+   the relation when that allows exactly one target kind. An ambiguous name
+   raises a `ValidationError` listing the candidates. Repeated names in one
+   call become one node.
 3. `strict: true` refuses undeclared kinds and relations, and relations between
    kinds a relation does not list, with a `ValidationError` whose `hint` lists
    the valid choices. Undeclared names are refused before anything is
@@ -287,7 +297,7 @@ module Graphstolite
     props : JSON::Any?, source : String?, valid_from : Int64, valid_to : Int64?, stale : Bool
   record Edge, id : Int64, src : Int64, rel : String, dst : Int64,
     props : JSON::Any?, valid_from : Int64, valid_to : Int64?
-  record Link, rel : String, to : Int64 | String, props : JSON::Any? = nil
+  record Link, rel : String, to : Int64 | String, props : JSON::Any? = nil, kind : String? = nil
   record Hit, node : Node, score : Float64, hops : Int32, reason : String
   record Subgraph, nodes : Array(Node), edges : Array(Edge), truncated : Bool
 
@@ -318,7 +328,9 @@ module Graphstolite
     # `Link#to` is resolved by name and created if absent. Atomic.
     def add(kind : String, name : String? = nil, body : String? = nil,
             props : JSON::Any? = nil, links : Array(Link) = [] of Link,
-            source : String? = nil, supersedes : Int64? = nil) : AddResult
+            source : String? = nil, supersedes : Int64? = nil,
+            aliases : Array(String) = [] of String, resolve : Bool = true) : AddResult
+    def alias(id : Int64, name : String) : Nil
 
     def link(src : Int64, rel : String, dst : Int64, props : JSON::Any? = nil) : Edge
     def get(id : Int64) : Node?

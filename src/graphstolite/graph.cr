@@ -101,49 +101,63 @@ module Graphstolite
       @adapter.read { |scope| Schema.stored_version(scope) } || 0
     end
 
-    # Creates a node in this space, with its embedding entry and its links, in
-    # one transaction, and returns `Created`.
+    # Adds a node to this space, or reuses an existing one, with its links, in
+    # one transaction.
+    #
+    # When the kind has `resolve_by` in the profile, `add` first looks for a
+    # live node of the same kind in this space: by exact name or alias,
+    # ignoring case, then by embedding similarity. A match at or above the
+    # kind's `match` threshold returns `Matched`, and the links are added to
+    # that node (existing identical edges are not repeated); its name, body and
+    # props are left as they are. Candidates between `ambiguous` and `match`
+    # return `Ambiguous` and write nothing. Otherwise the node is created and
+    # `Created` is returned. *resolve* false, or *supersedes*, always creates.
     #
     # The profile decides what text is embedded (`embed`), and in a strict
     # profile which kinds and relations are allowed. A node with neither name
-    # nor body is refused. *source* is a URI recorded as the node's provenance; it is
-    # created on first use. Links may point at nodes in this space or at shared
-    # content. *supersedes* retires a node of this space and adds a
-    # `supersedes` edge from the new node to it.
+    # nor body is refused. *aliases* are extra names that exact resolution
+    # matches. *source* is a URI recorded as the node's provenance; it is
+    # created on first use. Links may point at nodes in this space, at shared
+    # content, or at a name (see `Link`). *supersedes* retires a node of this
+    # space and adds a `supersedes` edge from the new node to it.
     #
     # Raises `ValidationError`, `NodeNotFound`, `OwnershipError` or
     # `ArgumentError` before any store write, so a refused `add` costs no
     # index rebuild.
     def add(kind : String, name : String? = nil, body : String? = nil,
             props : JSON::Any? = nil, links : Array(Link) = [] of Link,
-            source : String? = nil, supersedes : Int64? = nil) : AddResult
+            source : String? = nil, supersedes : Int64? = nil,
+            aliases : Array(String) = [] of String, resolve : Bool = true) : AddResult
       check_word(kind, "kind")
       links.each { |link| check_word(link.rel, "relation") }
       raise ArgumentError.new("a node needs a name or a body") if name.nil? && body.nil?
       precheck_names(kind, links.map(&.rel))
       text = embed_text(kind, name, body)
       vector = text.try { |content| @adapter.embed(content) }
+      targets = plan_targets(kind, links)
 
-      node_id = 0_i64
-      @adapter.transaction do |scope|
-        now = Time.utc.to_unix
-        register_space(scope, now)
-        check_kind(scope, kind, now)
-        links.each do |link|
-          _, target_kind = linkable(scope, link.to)
-          check_relation(scope, link.rel, kind, target_kind, now)
+      matched = nil.as(Matched?)
+      if resolve && supersedes.nil?
+        case found = resolve_node(kind, name, vector)
+        when Ambiguous then return found
+        when Matched   then matched = found
         end
-        supersedes.try { |old| owned_entry(scope, old) }
-        source_id = source.try { |uri| ensure_source(scope, uri, now) }
-        entry_id = (content = text) && (embedding = vector) ? @adapter.add_entry(content, embedding) : nil
-        node_id = scope.exec(
-          "INSERT INTO kg_node (space, kind, name, body, props, entry_id, source_id, valid_from) " \
-          "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-          @space_name, kind, name, body, props.try(&.to_json), entry_id, source_id, now).last_insert_id
-        links.each { |link| insert_edge(scope, node_id, link.rel, link.to, link.props, source_id, now) }
-        supersedes.try { |old| retire_node(scope, old, node_id, now) }
       end
-      Created.new(node!(node_id))
+
+      draft = Draft.new(kind, name, body, props, text, vector, source, supersedes, aliases)
+      node_id = 0_i64
+      @adapter.transaction { |scope| node_id = write_add(scope, draft, links, targets, matched) }
+      matched ? Matched.new(node!(node_id), matched.score) : Created.new(node!(node_id))
+    end
+
+    # Adds *name* as an alias of a live node of this space, for exact
+    # resolution.
+    def alias(id : Int64, name : String) : Nil
+      check_word(name, "alias")
+      @adapter.transaction do |scope|
+        owned_entry(scope, id)
+        add_alias(scope, id, name)
+      end
     end
 
     # Adds an edge in this space. Each end must be a live node of this space or

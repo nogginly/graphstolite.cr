@@ -58,9 +58,10 @@ module Graphstolite
     end
 
     # Entry ids of live nodes of this space and of shared content, of *kinds*.
-    private def allowed_entries(scope : Vecstolite::Scope, kinds : Array(String)?) : Set(Int64)
-      sql = "SELECT entry_id FROM kg_node WHERE entry_id IS NOT NULL AND valid_to IS NULL " \
-            "AND (space = ? OR space IS NULL)"
+    # With *own_only*, shared content is left out.
+    private def allowed_entries(scope : Vecstolite::Scope, kinds : Array(String)?, own_only : Bool = false) : Set(Int64)
+      sql = "SELECT entry_id FROM kg_node WHERE entry_id IS NOT NULL AND valid_to IS NULL " +
+            (own_only ? "AND space = ?" : "AND (space = ? OR space IS NULL)")
       args = [@space_name] of DB::Any
       if kinds
         return Set(Int64).new if kinds.empty?

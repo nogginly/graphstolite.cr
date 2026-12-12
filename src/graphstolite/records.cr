@@ -22,7 +22,11 @@ module Graphstolite
   end
 
   # An edge to create together with a node, from that node to `to`.
-  record Link, rel : String, to : Int64, props : JSON::Any? = nil
+  #
+  # `to` is a node id, or a name. A name is resolved like `Graph#add` resolves
+  # a node of `kind`, and the node is created if none matches. `kind` may be
+  # omitted when the profile's relation allows exactly one target kind.
+  record Link, rel : String, to : Int64 | String, props : JSON::Any? = nil, kind : String? = nil
 
   # A retrieval result. `hops` is 0 for a node found by similarity, and the
   # walk distance for one reached by expansion. `reason` says why it was
@@ -48,6 +52,6 @@ module Graphstolite
   # `Graph#add` found several plausible existing nodes and created nothing.
   record Ambiguous, candidates : Array(Node)
 
-  # The outcome of `Graph#add`. Until resolution is implemented, always `Created`.
+  # The outcome of `Graph#add`.
   alias AddResult = Created | Matched | Ambiguous
 end

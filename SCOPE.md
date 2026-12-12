@@ -16,15 +16,13 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 
-1. **Resolution** (§5): exact, alias, vector and ambiguous matches.
-   `Link#to` also accepts a name here, resolved or created.
-2. **Ingest** (§10): chunk diff and staleness. Ingest is the content layer
+1. **Ingest** (§10): chunk diff and staleness. Ingest is the content layer
    (§4 rule 7): it alone writes content nodes and their edges, with `space`
    null. Staleness flags citing nodes in every space. Add a `find` spec
    that returns shared content, which needs ingested chunks with entries.
-3. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
-4. **Tool layer and skill** (§8).
-5. **CI workflow** using `make`.
+2. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
+3. **Tool layer and skill** (§8).
+4. **CI workflow** using `make`.
 
 ---
 
