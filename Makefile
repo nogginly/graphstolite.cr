@@ -13,8 +13,7 @@ environment ?= dev
 help:
 	@echo "Available targets:"
 	@echo "  help                   Show this help message"
-	@echo "  deps                   Bootstrap dependencies (shards + ameba + webui npm)"
-	@echo "  dirs                   Ensure output directories exist"
+	@echo "  deps                   Bootstrap dependencies (shards + ameba)"
 	@echo "  test                   Run all tests"
 	@echo "  lint                   Run Crystal source linter (ameba)"
 	@echo "  format                 Format Crystal sources"
@@ -48,11 +47,11 @@ test:
 
 # Run Crystal source linter (ameba)
 lint:
-	bin/ameba src/ $(ARGS)
+	bin/ameba src/ spec/ $(ARGS)
 
 # Format Crystal sources
 format:
-	$(CRYSTAL) tool format src/ $(ARGS)
+	$(CRYSTAL) tool format src/ spec/ $(ARGS)
 
 # Clear prior builds
 clean:

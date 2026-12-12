@@ -28,5 +28,5 @@ actions:
   format:
     command: make format ARGS="$*"
     param_expansion: true
-    description: Run Crystal source linter (ameba)
+    description: Format Crystal sources
     alias: fmt

@@ -13,9 +13,7 @@ development_dependencies:
     version: "1.7.0"
   spectator:
     gitlab: arctic-fox/spectator
-  wiretap:
-    github: nogginly/wiretap.cr
 dependencies:
   vecstolite:
     github: nogginly/vecstolite.cr
-    version: ">= 0.8.0"
+    version: "~> 0.8.0"

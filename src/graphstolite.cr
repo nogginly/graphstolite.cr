@@ -1,3 +1,5 @@
+require "vecstolite"
+
 module Graphstolite
   # :nodoc:
   module Version

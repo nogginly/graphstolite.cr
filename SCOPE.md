@@ -14,10 +14,34 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 ## MUST FIX
 
-Empty.
+Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
+
+1. **Schema and adapter** (§2, §4): `kg_*` setup and versioning, `Graph.open`
+   and `close`.
+2. **Nodes and edges** (§6): `add` without resolution, `link`, `get`,
+   `update`, `retire`.
+3. **Retrieval** (§7): `find`, `expand`, scoring, hub cap.
+4. **Profiles** (§5): loading, strict validation, teaching errors, `kg_vocab`.
+5. **Resolution** (§5): exact, alias, vector and ambiguous matches.
+6. **Ingest** (§10): chunk diff and staleness.
+7. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
+8. **Tool layer and skill** (§8).
+9. **CI workflow** using `make`.
 
 ---
 
 ## WILL FIX
 
-Empty.
+1. **`code` profile stress test** (§12 step 6): confirm the substrate needs no
+   new table for deterministic, bulk-written sources.
+2. **Full-text search.** An FTS5 index over `name` and `body`, if the linked
+   SQLite has FTS5 (§13.1).
+3. **Read-only query tool** for cloud-tier models, if intent tools prove
+   insufficient (§13.2).
+4. **Ambiguity policy** in the tool layer: ask the model, ask the user, or pick
+   the best (§13.3).
+5. **Entity embedding**: name alone, or name with aliases (§13.4).
+6. **Hub cap default**, and whether it is per relation (§13.5).
+7. **`allowed` set cost** at 10^5 entries; cache keyed by kind and a write
+   counter if needed (§13.6).
+8. **Re-embedding** from `kg_node.body` after an embedder change (§13.7).

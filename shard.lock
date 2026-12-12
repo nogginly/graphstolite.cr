@@ -24,7 +24,3 @@ shards:
     git: https://github.com/nogginly/vecstolite.cr.git
     version: 0.8.0
 
-  wiretap:
-    git: https://github.com/nogginly/wiretap.cr.git
-    version: 0.5.0
-

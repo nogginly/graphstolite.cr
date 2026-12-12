@@ -1,3 +1,519 @@
 # Design
 
-> TODO
+> **Status: proposed design, implementation in progress.** This document
+> describes the target. Parts not yet built are listed in
+> [SCOPE.md](./SCOPE.md); a section here is revised when its implementation
+> lands or when building it changes the design.
+
+Depends on: Vecstolite `~> 0.8.0` (caller scopes and restricted search). See §2.
+
+## 1. Purpose and scope
+
+`graphstolite` is a Crystal shard that stores a property graph in the same
+SQLite file as a Vecstolite `Store`, so that vector search and graph traversal
+work over one set of nodes with one transaction. It serves agent harnesses
+that need memory, knowledge, reference content and, later, code relationships.
+
+Goals:
+
+1. One generic substrate. Memory, research notes, reference documents and code
+   structure are profiles on it, not separate code paths.
+2. Atomic writes. A node, its embedding and its edges commit together or not at
+   all.
+3. Usable by small local models (27B and up) through a few tools with
+   forgiving, self-correcting errors.
+4. Inspectable. A person can export the graph as Markdown and run an integrity
+   check.
+
+Non-goals:
+
+1. A query language (Cypher, SQL or otherwise) in the model-facing surface.
+2. Graph algorithms beyond bounded neighbourhood expansion.
+3. LLM calls inside the shard. Extraction and disambiguation are the caller's
+   job; the shard returns candidates.
+4. Concurrent writers. One `Graph` per store, serialised by the caller, as
+   Vecstolite requires.
+
+## 2. Vecstolite contract (0.8.0)
+
+Requires Vecstolite `~> 0.8.0`, which released the extension points
+(`a3fc6d5`, "Extension points: caller scopes and restricted search").
+
+| Capability | Signature | Used for |
+|---|---|---|
+| Write transaction yielding a `Scope`; `add`, `bulk`, `delete` join it | `Store#transaction(& : Scope ->) : Nil` | atomic node, entry and edge writes; schema setup |
+| Read transaction, allowed on readonly stores, joins an open transaction | `Store#read(& : Scope -> T) : T` | `find`, `expand`, `verify` |
+| Caller SQL | `Scope#exec`, `query`, `query_one`, `query_one?`, `scalar`; positional args or `args:` | all `kg_*` access |
+| Batch add returning ids | `Store#bulk(& : Batch ->) : Array(Int64)` | `ingest` |
+| Restricted search with exact routing | `search_vector(vector, k, ef_search, allowed : Set(Int64)?)` | kind-restricted retrieval, entity resolution |
+| Routing predicate | `Store#exact_search?(size) : Bool` | diagnostics; tests that resolution takes the exact branch |
+| Caller-supplied embedding | `add(text, vector:)`, `Batch#add(..., vector:)` | embedding outside the write lock |
+
+Rules the shard must follow, from the 0.8.0 README:
+
+1. **Reads are enforced read-only** with `PRAGMA query_only`. Nothing inside
+   `read` may write, including `last_used_at` updates; those go in a separate
+   `transaction` after the read (§7).
+2. **A store error poisons the transaction** even if rescued. Pre-check
+   constraints (duplicate aliases, `ukey`, missing nodes) before writing.
+3. **A rollback after `add` or `bulk` rebuilds the whole index.** Validate and
+   resolve before the first store write, so most failures cost no rebuild.
+4. **`compact!` and `close` raise inside a block**, and a write from another
+   fibre while a block is open raises. `maintain` and `close` run outside
+   scopes; one `Graph` is used from one fibre.
+5. **Foreign keys** into `vecsto_entries` use `ON DELETE SET NULL` (§4).
+6. **Tombstoned keys are not released until 0.8.1** (planned in `SCOPE.md`).
+   The shard does not use entry keys, so this does not affect it.
+
+**Isolation.** All calls to the table above go through
+`src/graphstolite/adapter.cr`.
+
+## 3. Architecture
+
+```mermaid
+flowchart TD
+    TL["Tools and skill (harness)"]
+    GR["Graphstolite::Graph"]
+    PR["Profile: kinds, relations, scoring, guidance"]
+    AD["adapter.cr: the only Vecstolite-facing file"]
+    VS["Vecstolite::Store"]
+    DB[("SQLite file: vecsto_* and kg_*")]
+
+    TL --> GR
+    PR --> GR
+    GR --> AD
+    AD --> VS
+    VS --> DB
+    AD -. "Scope" .-> DB
+
+    style AD stroke:#d97706,stroke-width:3px
+```
+
+Orange border: the boundary that depends on the unconfirmed contract.
+
+Layers:
+
+1. **Substrate.** Tables, validity, provenance, hybrid retrieval, expansion,
+   verification, export. Knows nothing about what a "memory" is.
+2. **Profile.** Declarative vocabulary and policy: kinds, relations, how
+   duplicates are matched, scoring weights, guidance text.
+3. **Tools and skill.** The model-facing surface, described in §8.
+
+## 4. Data model
+
+```sql
+CREATE TABLE kg_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE kg_source (
+  id INTEGER PRIMARY KEY, uri TEXT NOT NULL UNIQUE,
+  content_hash TEXT NOT NULL, ingested_at INTEGER NOT NULL
+);
+CREATE TABLE kg_node (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL, name TEXT, body TEXT, props TEXT,
+  ukey TEXT, content_hash TEXT,
+  entry_id INTEGER UNIQUE REFERENCES vecsto_entries(id) ON DELETE SET NULL,
+  source_id INTEGER REFERENCES kg_source(id),
+  confidence REAL, stale INTEGER NOT NULL DEFAULT 0,
+  valid_from INTEGER NOT NULL, valid_to INTEGER,
+  last_used_at INTEGER,
+  UNIQUE (source_id, ukey)
+);
+CREATE TABLE kg_alias (
+  node_id INTEGER NOT NULL REFERENCES kg_node(id) ON DELETE CASCADE,
+  alias TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY (alias, node_id)
+);
+CREATE TABLE kg_edge (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  src INTEGER NOT NULL REFERENCES kg_node(id) ON DELETE CASCADE, rel TEXT NOT NULL,
+  dst INTEGER NOT NULL REFERENCES kg_node(id) ON DELETE CASCADE,
+  props TEXT, weight REAL, source_id INTEGER REFERENCES kg_source(id),
+  valid_from INTEGER NOT NULL, valid_to INTEGER
+);
+CREATE TABLE kg_vocab (
+  type TEXT NOT NULL CHECK (type IN ('kind', 'relation')),
+  name TEXT NOT NULL, first_seen INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (type, name)
+);
+CREATE INDEX kg_edge_src ON kg_edge(src, rel);
+CREATE INDEX kg_edge_dst ON kg_edge(dst, rel);
+CREATE INDEX kg_node_kind ON kg_node(kind, valid_to);
+CREATE INDEX kg_node_source ON kg_node(source_id);
+```
+
+```mermaid
+erDiagram
+    vecsto_entries {
+        INTEGER id PK
+        TEXT text "nulled when tombstoned"
+        INTEGER deleted
+    }
+    kg_node {
+        INTEGER id PK "stable handle for callers"
+        TEXT kind
+        TEXT body "source of truth for text"
+        INTEGER entry_id FK "nullable, SET NULL on purge"
+        INTEGER valid_to "null while live"
+    }
+    kg_edge {
+        INTEGER id PK
+        INTEGER src FK
+        TEXT rel
+        INTEGER dst FK
+        INTEGER valid_to
+    }
+    kg_source {
+        INTEGER id PK
+        TEXT uri UK
+        TEXT content_hash
+    }
+    kg_alias {
+        INTEGER node_id FK
+        TEXT alias
+    }
+    vecsto_entries ||--o| kg_node : "entry_id"
+    kg_source ||--o{ kg_node : "owns"
+    kg_node ||--o{ kg_edge : "src and dst"
+    kg_node ||--o{ kg_alias : "has"
+```
+
+Rules:
+
+1. **The node id is the caller's handle.** The entry id is internal and changes
+   whenever a node's embedded text changes, because a new vector means a new
+   index position.
+2. **`body` is the source of truth for text.** A tombstoned entry loses its
+   text immediately, so history must not depend on it.
+3. **Nodes without an embedding policy have no entry.** Documents and bridge
+   entities may be graph-only.
+4. **Validity, not deletion.** Retiring sets `valid_to` and tombstones the
+   entry. Edges are retired the same way. Nothing is deleted except by source
+   replacement (§10).
+5. **A source owns what it produced.** `source_id` on nodes and edges is the
+   unit of invalidation.
+6. **The table prefix is `kg_`**, independent of the shard's name, because it is
+   persisted in files.
+7. **Schema setup.** On open, `graphstolite` checks `kg_meta.version`. If
+   absent or older, it runs its DDL (or migration) inside one
+   `Store#transaction` and writes the version last. A newer version, or a
+   missing or older one on a readonly store, raises.
+
+## 5. Profiles
+
+A profile is a data file loaded at open and stored in the database under the
+`kg_meta` key `profile`, so a file describes itself.
+
+```yaml
+name: memory
+version: 1
+strict: true
+kinds:
+  Memory:   { embed: body }
+  Fact:     { embed: body }
+  Entity:   { embed: name, resolve_by: [name, alias], match: 0.85, ambiguous: 0.70 }
+  Document: { embed: none }
+  Chunk:    { embed: body, chunker: paragraphs }
+relations:
+  mentions:   { from: [Memory, Fact, Chunk], to: [Entity], traverse: true }
+  part_of:    { from: [Chunk], to: [Document], traverse: true }
+  next:       { from: [Chunk], to: [Chunk], traverse: true }
+  supersedes: { from: [Memory, Fact], to: [Memory, Fact], traverse: false }
+scoring: { similarity: 1.0, hops: 0.3, recency: 0.1, confidence: 0.1 }
+guidance: |
+  Store one idea per Memory. Link it to every Entity it concerns.
+  Supersede a Memory when it is no longer true; never delete.
+```
+
+Behaviour:
+
+1. `embed`: `none`, `name`, `body` or `name_body`. Decides what text becomes the
+   entry.
+2. `resolve_by` and `match`: `add` first looks for an existing node by exact
+   name or alias (case-insensitive), then by vector similarity among live nodes
+   of that kind. At or above `match` it reuses the node. Between `ambiguous` and
+   `match` it returns candidates instead of choosing.
+3. `strict: true` rejects undeclared kinds and relations, and rejects a relation
+   between kinds it does not list. `strict: false` accepts them and records each
+   new name in `kg_vocab`, so a person can review what the model invented and
+   promote it.
+4. `traverse` marks relations that `find` and `expand` follow by default.
+5. `chunker` names the built-in chunker `ingest` applies to a source for that
+   kind.
+6. Changing a profile: additions are always allowed. Removing a kind or relation
+   that has live rows is refused. `strict` may be flipped.
+
+Built-in profiles:
+
+| Profile | Kinds | Purpose |
+|---|---|---|
+| `memory` | Memory, Fact, Entity, Document, Chunk | session memory, knowledge, references |
+| `research` | Source, Claim, Question, Method | claims, evidence, contradictions |
+| `open` | any (`strict: false`) | exploration; model-defined vocabulary |
+| `code` | File, Module, Type, Method | deterministic extraction, validation profile |
+
+## 6. API
+
+```cr
+module Graphstolite
+  record Node, id : Int64, kind : String, name : String?, body : String?,
+    props : JSON::Any?, source : String?, valid_from : Int64, valid_to : Int64?, stale : Bool
+  record Edge, id : Int64, src : Int64, rel : String, dst : Int64,
+    props : JSON::Any?, valid_from : Int64, valid_to : Int64?
+  record Link, rel : String, to : Int64 | String, props : JSON::Any? = nil
+  record Hit, node : Node, score : Float64, hops : Int32, reason : String
+  record Subgraph, nodes : Array(Node), edges : Array(Edge), truncated : Bool
+
+  record Created, node : Node
+  record Matched, node : Node, score : Float64
+  record Ambiguous, candidates : Array(Node)
+  alias AddResult = Created | Matched | Ambiguous
+
+  class ValidationError < Exception
+    getter hint : String
+  end
+
+  class Graph
+    # Opens or creates the store, sets up the `kg_*` tables, then loads the profile.
+    def self.open(path : String, embedder : Vecstolite::VectorEmbedder, profile : Profile) : Graph
+    def self.open(path : String, embedder : Vecstolite::VectorEmbedder, profile : Profile, &)
+
+    # Wraps an open store, setting up the `kg_*` tables if needed.
+    def initialize(store : Vecstolite::Store(JSON::Any, JSON::Any), profile : Profile)
+
+    def describe : Description
+
+    # Get-or-create for kinds with `resolve_by`; plain insert otherwise. A string
+    # `Link#to` is resolved by name and created if absent. Atomic.
+    def add(kind : String, name : String? = nil, body : String? = nil,
+            props : JSON::Any? = nil, links : Array(Link) = [] of Link,
+            source : String? = nil, supersedes : Int64? = nil) : AddResult
+
+    def link(src : Int64, rel : String, dst : Int64, props : JSON::Any? = nil) : Edge
+    def get(id : Int64) : Node?
+
+    # Hybrid retrieval: vector seeds restricted to `kinds`, optional expansion.
+    def find(query : String, kinds : Array(String)? = nil, k : Int32 = 5,
+             depth : Int32 = 0, include_retired : Bool = false) : Array(Hit)
+
+    def expand(ids : Array(Int64), rels : Array(String)? = nil,
+               depth : Int32 = 1, limit : Int32 = 50) : Subgraph
+
+    # In-place correction: same node id, new entry, no history.
+    def update(id : Int64, body : String) : Node
+
+    # Ends validity of a node and its edges; keeps body. `replaced_by` adds a `supersedes` edge.
+    def retire(id : Int64, replaced_by : Int64? = nil) : Nil
+
+    def ingest(uri : String, content : String, title : String? = nil) : IngestReport
+    def verify : Array(Violation)
+    def maintain : MaintenanceAdvice
+    def export_markdown(io : IO) : Nil
+    def close : Nil
+  end
+end
+```
+
+`update` and `supersede` are different operations. Use `update` for a typo or a
+changed reference chunk, where history is noise. Use `add(supersedes:)` when a
+fact stops being true and the change itself is knowledge.
+
+## 7. Retrieval
+
+```mermaid
+flowchart TD
+    Q["find(query, kinds, k, depth)"] --> EM["embed query, outside any lock"]
+    EM --> AL["allowed set: live nodes of requested kinds that have an entry"]
+    AL --> SV["search_vector(query, seeds, allowed)"]
+    SV --> MP["map entry ids to nodes"]
+    MP --> D{{"depth > 0?"}}
+    D -- no --> RK["score: similarity, hop bonus, recency, confidence"]
+    D -- yes --> EX["expand over traverse relations, capped per node"]
+    EX --> RK
+    RK --> B{{"node has a body?"}}
+    B -- no --> BR["bridge only, not returned"]
+    B -- yes --> TR["trim to k and token budget"]
+    TR --> OUT["hits with reason and provenance"]
+```
+
+1. The query embedding, the `allowed` set build, the vector search and the
+   expansion run inside one `Store#read`, so they see one state.
+2. Expansion is a recursive CTE over `kg_edge`, walking both directions of each
+   `traverse` relation, filtered on `valid_to IS NULL`. Retired nodes are not
+   reached unless `include_retired` is set.
+3. Each expanded node is capped (default 20 neighbours) so a hub entity cannot
+   return every node that mentions it.
+4. A `reason` string explains each non-seed hit ("mentions #7 cache", "next of
+   #12") so a model can judge relevance without a second call.
+5. `last_used_at` is updated in one batched write after the read, not during it,
+   so retrieval works on readonly stores.
+
+## 8. Tools and skill
+
+Six tools for models, one for the harness:
+
+| Tool | Maps to | Notes |
+|---|---|---|
+| `graph_describe` | `describe` | kinds, relations, counts, profile guidance. Called once per session. |
+| `graph_find` | `find` | `query`, optional `kinds`, `k`, `depth` |
+| `graph_expand` | `expand` | `ids`, optional `rels`, `depth` |
+| `graph_add` | `add` | `kind`, `name`, `body`, `links`, `supersedes`. Reports matched, created or ambiguous. |
+| `graph_link` | `link` | explicit relation between two ids |
+| `graph_retire` | `retire` | never deletes |
+| `graph_create` (harness only) | `Graph.open` with a profile | cloud tier or user approval |
+
+There is no raw query tool in version 1.
+
+Error messages teach the correction:
+
+```
+unknown relation 'uses' between Memory and Entity.
+valid from Memory to Entity: mentions.
+```
+
+Result format is compact and id-first, so a model can cite ids in later calls:
+
+```
+#42 Memory 0.83 [session:2026-12-05-a]
+    The cache is SQLite only; Redis support was removed.
+    mentions: #7 cache, #9 SQLite, #8 Redis
+#18 Chunk 0.71 [docs/cache-design.md#2]
+    Backends compared: Redis needs a server process ...
+    next: #19
+```
+
+`graph_add` always states what it did ("matched existing #7 cache, no new node")
+so the model learns the deduplication behaviour from use.
+
+**Skill (generic; profile advice comes from `graph_describe`):**
+
+1. Call `graph_describe` once, then follow its guidance.
+2. Call `graph_find` before `graph_add`, to avoid duplicates.
+3. Add with `links` in the same call.
+4. Retire superseded items; never delete.
+5. Use the profile's relations; do not invent names unless the profile is open.
+6. Use the graph for relationship and recall questions. Read files for line-level
+   questions.
+
+Tool sets are chosen per model tier by the harness. The shard supplies the
+definitions and does not decide the tier.
+
+## 9. Spaces
+
+One file is one space. A harness typically opens two: a project graph in the
+project directory and a user graph in the user's configuration directory.
+`find` across spaces is the harness's merge of two `find` calls, with each hit
+labelled by space. Separate files also allow a different embedder or dimension
+per graph, because a Vecstolite store records and enforces its embedder.
+
+Several extensions may share one file when one transaction must span them. A
+graph in a shared file must pass `allowed:` on every search, or it sees the other
+layer's entries.
+
+## 10. Staleness and maintenance
+
+```mermaid
+flowchart TD
+    I["ingest(uri, content)"] --> H{{"source hash unchanged?"}}
+    H -- yes --> NO["no-op"]
+    H -- no --> CH["chunk content, hash each chunk"]
+    CH --> RD["read stored chunk hashes for this source"]
+    RD --> DF["diff by chunk key"]
+    DF --> EMB["embed only new and changed chunks, outside any lock"]
+    EMB --> TX["one transaction"]
+    TX --> C{{"chunk state?"}}
+    C -- unchanged --> K["keep node, entry and edges"]
+    C -- changed --> U["update body, replace entry, keep node id"]
+    C -- new --> A["insert node and entry"]
+    C -- gone --> G["retire node and its edges, mark citing nodes stale"]
+    K --> L["relink next and part_of"]
+    U --> L
+    A --> L
+```
+
+1. **The source is the unit of invalidation.** Each source stores a content
+   hash. A matching hash makes `ingest` a no-op.
+2. **Chunk-level diff.** Unchanged chunks keep their node ids and edges, so
+   citations from memories survive a re-ingest. Changed chunks keep the id and
+   get a new entry. Removed chunks are retired.
+3. **Citing nodes are flagged, not deleted.** A node with an edge into a retired
+   node gets `stale = 1`. `find` shows the flag, and the model decides whether
+   to trust the memory.
+4. **Programmatic sources reuse the rule.** A code profile re-parses a changed
+   file and replaces that source's nodes the same way, with no chunk step.
+5. **Compaction.** Retiring and replacing tombstone entries. `maintain` returns
+   advice (tombstone ratio against live count, estimated `compact!` cost) and
+   never compacts on its own in version 1, because `compact!` rebuilds the whole
+   index.
+
+## 11. Verification and testing
+
+`verify` returns violations; it is the oracle for the specs and for runtime
+diagnostics:
+
+1. No edge references a missing node.
+2. Every live node whose kind embeds has a live entry, and every live entry
+   belongs to at most one live node.
+3. No live edge connects a retired node.
+4. Every kind and relation is declared when `strict` is true.
+5. Every `ukey` is unique within its source.
+
+Specs:
+
+0. Setup: a fresh file gets `kg_*` tables and a version; reopening is a no-op;
+   a readonly open of a file without them raises.
+
+1. Atomicity: a raise after `add` and before `link` leaves no node, entry or
+   edge, and search still works. A lookup failure before any store write
+   rolls back without an index rebuild.
+2. Resolution: exact, alias, vector-matched and ambiguous cases.
+3. Supersede and update: history kept for one, entry replaced for the other.
+4. Ingest: re-ingest with one changed chunk keeps the other chunks' node ids
+   and edges.
+5. Compaction: `compact!` after retirements leaves `verify` empty.
+6. Retrieval: a seeded corpus with expected top-k, run with and without
+   `kinds`.
+7. Readonly: `find` and `expand` work on a readonly store.
+8. Profile changes: additions accepted, removal of a used kind refused.
+
+Evaluation against models, run on scripted scenarios (remember, supersede,
+ingest then recall, entity-resolution traps):
+
+1. Tool-call validity rate and recovery rate after an error message.
+2. Duplicate-entity rate after a fixed script.
+3. Recall of the expected node in the top `k`.
+4. Tokens per task against a baseline that reads files or notes directly.
+
+Run on one local model of 27B or larger and one cloud model. Acceptance
+thresholds are set after the first run, not before.
+
+## 12. Build order
+
+| Step | Deliverable | Exit criterion |
+|---|---|---|
+| 0 | Shard skeleton pinned to Vecstolite 0.8.0; adapter and `kg_*` setup | setup spec passes |
+| 1 | Schema, adapter, `add` (no resolution), `link`, `get`, `retire`, `verify` | specs 1, 3, 5 |
+| 2 | `find` with `allowed`, `expand`, scoring | specs 6, 7 |
+| 3 | Profiles, resolution, strict validation, teaching errors | specs 2, 8 |
+| 4 | `ingest` with chunk diff, staleness | spec 4 |
+| 5 | Tools, skill, model evaluation | evaluation metrics recorded |
+| 6 | `code` profile as a stress test | substrate unchanged, or the change recorded |
+
+Step 6 exists to test the abstraction. If code needs a new table, the substrate
+is wrong somewhere.
+
+## 13. Open questions
+
+1. **Full-text.** Add an FTS5 index over `name` and `body` for exact-name
+   recall? Depends on FTS5 being compiled into the SQLite that `crystal-sqlite3`
+   links.
+2. **Raw read access.** Offer a read-only query tool to cloud-tier models later?
+   Deferred until evaluation shows intent tools are insufficient.
+3. **Ambiguity handling.** The shard returns candidates; the tool layer must
+   decide whether to ask the model, the user, or pick the best. Needs
+   evaluation evidence.
+4. **Entity embedding.** Embed an entity's name alone, or name with aliases?
+5. **Hub cap.** Default neighbour cap per node, and whether it is per relation.
+6. **`allowed` cost.** Rebuilding the allowed set per query at 10^5 entries is
+   unmeasured; a cached set keyed by kind and write counter is the likely fix.
+7. **Embedder changes.** A changed embedder invalidates every vector.
+   Vecstolite refuses to open; `graphstolite` needs a re-embed path from
+   `kg_node.body`, which is why `body` is stored.
