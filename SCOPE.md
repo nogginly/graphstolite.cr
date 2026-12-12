@@ -16,17 +16,16 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 
-1. **Schema and adapter** (§2, §4): `kg_*` setup and versioning, `Graph.open`
-   and `close`.
-2. **Nodes and edges** (§6): `add` without resolution, `link`, `get`,
+1. **Nodes and edges** (§6): `add` without resolution, `link`, `get`,
    `update`, `retire`.
-3. **Retrieval** (§7): `find`, `expand`, scoring, hub cap.
-4. **Profiles** (§5): loading, strict validation, teaching errors, `kg_vocab`.
-5. **Resolution** (§5): exact, alias, vector and ambiguous matches.
-6. **Ingest** (§10): chunk diff and staleness.
-7. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
-8. **Tool layer and skill** (§8).
-9. **CI workflow** using `make`.
+2. **Retrieval** (§7): `find`, `expand`, scoring, hub cap.
+3. **Profiles** (§5): loading, strict validation, teaching errors, `kg_vocab`.
+   `Graph.open` gains its `profile` argument here.
+4. **Resolution** (§5): exact, alias, vector and ambiguous matches.
+5. **Ingest** (§10): chunk diff and staleness.
+6. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
+7. **Tool layer and skill** (§8).
+8. **CI workflow** using `make`.
 
 ---
 
@@ -45,3 +44,6 @@ Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 7. **`allowed` set cost** at 10^5 entries; cache keyed by kind and a write
    counter if needed (§13.6).
 8. **Re-embedding** from `kg_node.body` after an embedder change (§13.7).
+9. **Wrap an open store.** §6 lists `Graph.new(store, profile)`. Vecstolite
+   0.8.0 does not expose whether a store is readonly, so only `Graph.open`
+   exists. Add it if a caller needs to share a store it opened itself.

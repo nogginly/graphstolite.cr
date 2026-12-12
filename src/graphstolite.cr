@@ -1,4 +1,10 @@
+require "json"
 require "vecstolite"
+
+require "./graphstolite/error"
+require "./graphstolite/adapter"
+require "./graphstolite/schema"
+require "./graphstolite/graph"
 
 module Graphstolite
   # :nodoc:
