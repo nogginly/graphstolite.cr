@@ -16,7 +16,7 @@ Spectator.describe Graphstolite::Schema do
     Graphstolite::Graph.open(path, embedder) do |graph|
       expect(graph.schema_version).to eq(Graphstolite::Schema::VERSION)
     end
-    expect(tables(path)).to eq(%w[kg_alias kg_edge kg_meta kg_node kg_source kg_vocab])
+    expect(tables(path)).to eq(%w[kg_alias kg_edge kg_meta kg_node kg_source kg_space kg_vocab])
   end
 
   it "leaves an existing graph untouched when reopened" do

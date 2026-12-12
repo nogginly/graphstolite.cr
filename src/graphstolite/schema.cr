@@ -12,6 +12,13 @@ module Graphstolite
         )
         SQL
       <<-SQL,
+        CREATE TABLE IF NOT EXISTS kg_space (
+          name       TEXT    PRIMARY KEY,
+          profile    TEXT,
+          created_at INTEGER NOT NULL
+        )
+        SQL
+      <<-SQL,
         CREATE TABLE IF NOT EXISTS kg_source (
           id           INTEGER PRIMARY KEY,
           uri          TEXT    NOT NULL UNIQUE,
@@ -22,6 +29,7 @@ module Graphstolite
       <<-SQL,
         CREATE TABLE IF NOT EXISTS kg_node (
           id           INTEGER PRIMARY KEY AUTOINCREMENT,
+          space        TEXT    REFERENCES kg_space(name),
           kind         TEXT    NOT NULL,
           name         TEXT,
           body         TEXT,
@@ -48,6 +56,7 @@ module Graphstolite
       <<-SQL,
         CREATE TABLE IF NOT EXISTS kg_edge (
           id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          space      TEXT    REFERENCES kg_space(name),
           src        INTEGER NOT NULL REFERENCES kg_node(id) ON DELETE CASCADE,
           rel        TEXT    NOT NULL,
           dst        INTEGER NOT NULL REFERENCES kg_node(id) ON DELETE CASCADE,
@@ -69,7 +78,7 @@ module Graphstolite
         SQL
       "CREATE INDEX IF NOT EXISTS kg_edge_src ON kg_edge(src, rel)",
       "CREATE INDEX IF NOT EXISTS kg_edge_dst ON kg_edge(dst, rel)",
-      "CREATE INDEX IF NOT EXISTS kg_node_kind ON kg_node(kind, valid_to)",
+      "CREATE INDEX IF NOT EXISTS kg_node_kind ON kg_node(space, kind, valid_to)",
       "CREATE INDEX IF NOT EXISTS kg_node_source ON kg_node(source_id)",
     ]
 

@@ -15,4 +15,8 @@ module Graphstolite
       super("no live node ##{@id}")
     end
   end
+
+  # An operation tried to change shared content from a space, or to link two
+  # nodes that a space may not link.
+  class OwnershipError < Error; end
 end

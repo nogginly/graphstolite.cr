@@ -103,12 +103,13 @@ Layers:
 
 ```sql
 CREATE TABLE kg_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE kg_space (name TEXT PRIMARY KEY, profile TEXT, created_at INTEGER NOT NULL);
 CREATE TABLE kg_source (
   id INTEGER PRIMARY KEY, uri TEXT NOT NULL UNIQUE,
   content_hash TEXT NOT NULL, ingested_at INTEGER NOT NULL
 );
 CREATE TABLE kg_node (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, space TEXT REFERENCES kg_space(name),
   kind TEXT NOT NULL, name TEXT, body TEXT, props TEXT,
   ukey TEXT, content_hash TEXT,
   entry_id INTEGER UNIQUE REFERENCES vecsto_entries(id) ON DELETE SET NULL,
@@ -123,7 +124,7 @@ CREATE TABLE kg_alias (
   alias TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY (alias, node_id)
 );
 CREATE TABLE kg_edge (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, space TEXT REFERENCES kg_space(name),
   src INTEGER NOT NULL REFERENCES kg_node(id) ON DELETE CASCADE, rel TEXT NOT NULL,
   dst INTEGER NOT NULL REFERENCES kg_node(id) ON DELETE CASCADE,
   props TEXT, weight REAL, source_id INTEGER REFERENCES kg_source(id),
@@ -136,7 +137,7 @@ CREATE TABLE kg_vocab (
 );
 CREATE INDEX kg_edge_src ON kg_edge(src, rel);
 CREATE INDEX kg_edge_dst ON kg_edge(dst, rel);
-CREATE INDEX kg_node_kind ON kg_node(kind, valid_to);
+CREATE INDEX kg_node_kind ON kg_node(space, kind, valid_to);
 CREATE INDEX kg_node_source ON kg_node(source_id);
 ```
 
@@ -195,15 +196,25 @@ Rules:
    unit of invalidation.
 6. **The table prefix is `kg_`**, independent of the shard's name, because it is
    persisted in files.
-7. **Schema setup.** On open, `graphstolite` checks `kg_meta.version`. If
+7. **Spaces own structure; the content layer owns content.** A space is a
+   named graph in the file (`kg_space`). Its nodes and edges carry its name.
+   Sources, documents and chunks belong to the content layer and have `space`
+   null. The content layer alone creates, updates and retires content, and
+   only it tombstones content entries. A space sees its own nodes and edges
+   plus all content, never another space's. A space edge may point into
+   content, but not into another space, and not from content to content.
+   Moving a node between spaces is a copy (promotion), not a link. See §9.
+8. **Schema setup.** On open, `graphstolite` checks `kg_meta.version`. If
    absent or older, it runs its DDL (or migration) inside one
    `Store#transaction` and writes the version last. A newer version, or a
    missing or older one on a readonly store, raises.
 
 ## 5. Profiles
 
-A profile is a data file loaded at open and stored in the database under the
-`kg_meta` key `profile`, so a file describes itself.
+A profile is a data file bound to one space and stored in that space's
+`kg_space.profile` column, so a file describes itself. Different spaces in one
+file may use different profiles, for example a strict `memory` profile for
+curated knowledge and the `open` profile for provisional extraction.
 
 ```yaml
 name: memory
@@ -274,13 +285,17 @@ module Graphstolite
     getter hint : String
   end
 
+  # A handle on one space. Handles on one store share it; closing one closes all.
   class Graph
-    # Opens or creates the store, sets up the `kg_*` tables, then loads the profile.
-    def self.open(path : String, embedder : Vecstolite::VectorEmbedder, profile : Profile) : Graph
-    def self.open(path : String, embedder : Vecstolite::VectorEmbedder, profile : Profile, &)
+    # Opens or creates the store, sets up the `kg_*` tables, and returns a
+    # handle on *space* (default "default") bound to *profile*.
+    def self.open(path : String, embedder : Vecstolite::VectorEmbedder,
+                  readonly : Bool = false, space : String = "default", profile : Profile? = nil) : Graph
+    def self.open(..., &)
 
-    # Wraps an open store, setting up the `kg_*` tables if needed.
-    def initialize(store : Vecstolite::Store(JSON::Any, JSON::Any), profile : Profile)
+    # Another space in the same store.
+    def space(name : String, profile : Profile? = nil) : Graph
+    def spaces : Array(String)
 
     def describe : Description
 
@@ -399,17 +414,31 @@ so the model learns the deduplication behaviour from use.
 Tool sets are chosen per model tier by the harness. The shard supplies the
 definitions and does not decide the tier.
 
-## 9. Spaces
+## 9. Files and spaces
 
-One file is one space. A harness typically opens two: a project graph in the
-project directory and a user graph in the user's configuration directory.
-`find` across spaces is the harness's merge of two `find` calls, with each hit
-labelled by space. Separate files also allow a different embedder or dimension
-per graph, because a Vecstolite store records and enforces its embedder.
+**Spaces** share one file, one embedder and one vector index. Use separate
+spaces in one file when graphs share content but differ in owner, lifecycle or
+strictness, or when one must be dropped or rebuilt without touching the other:
 
-Several extensions may share one file when one transaction must span them. A
-graph in a shared file must pass `allowed:` on every search, or it sees the other
-layer's entries.
+1. Code structure (generated, rebuilt on change) beside project knowledge
+   (curated, superseded). A memory can cite a symbol, and a re-parse can flag
+   it stale, in one transaction.
+2. Provisional extraction (open profile, noisy) beside a curated graph
+   (strict). Reviewed nodes are promoted by copying.
+3. Two readings of one corpus, such as claims and evidence beside
+   bibliographic links.
+
+Graphs that only differ in vocabulary belong in one space with more kinds.
+
+**Files** separate what shares nothing. A harness typically opens two: a
+project file in the project directory and a user file in the user's
+configuration directory. `find` across files is the harness's merge of two
+`find` calls, each hit labelled by file. Separate files also allow a different
+embedder or dimension, because a Vecstolite store records and enforces its
+embedder.
+
+Every search restricts its `allowed` set to the handle's space plus content,
+so spaces never see each other's entries in vector results either.
 
 ## 10. Staleness and maintenance
 

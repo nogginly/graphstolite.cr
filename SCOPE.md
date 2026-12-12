@@ -16,13 +16,17 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 
-1. **Retrieval** (§7): `find`, `expand`, scoring, hub cap.
+1. **Retrieval** (§7): `find`, `expand`, scoring, hub cap. Restricted to the
+   handle's space plus shared content (§9).
 2. **Profiles** (§5): loading, strict validation, teaching errors, `kg_vocab`.
-   `Graph.open` gains its `profile` argument here, and the profile's `embed`
+   One profile per space, stored in `kg_space.profile`. `Graph.open` and
+   `Graph#space` gain a `profile` argument here, and the profile's `embed`
    policy replaces the interim rule (body, else name).
 3. **Resolution** (§5): exact, alias, vector and ambiguous matches.
    `Link#to` also accepts a name here, resolved or created.
-4. **Ingest** (§10): chunk diff and staleness.
+4. **Ingest** (§10): chunk diff and staleness. Ingest is the content layer
+   (§4 rule 7): it alone writes content nodes and their edges, with `space`
+   null. Staleness flags citing nodes in every space.
 5. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
 6. **Tool layer and skill** (§8).
 7. **CI workflow** using `make`.
@@ -47,3 +51,7 @@ Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 9. **Wrap an open store.** §6 lists `Graph.new(store, profile)`. Vecstolite
    0.8.0 does not expose whether a store is readonly, so only `Graph.open`
    exists. Add it if a caller needs to share a store it opened itself.
+10. **Cross-space retrieval.** One `find` over several spaces of a file, each
+    hit labelled by space.
+11. **Promotion.** Copy a node, with its links to shared content, from one
+    space to another, recording where it came from.

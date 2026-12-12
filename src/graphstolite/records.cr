@@ -1,15 +1,20 @@
 module Graphstolite
   # A node as stored. `valid_to` is nil while the node is live; `source` is the
-  # URI of the source that produced it.
-  record Node, id : Int64, kind : String, name : String?, body : String?,
+  # URI of the source that produced it. `space` is nil for shared content.
+  record Node, id : Int64, space : String?, kind : String, name : String?, body : String?,
     props : JSON::Any?, source : String?, valid_from : Int64, valid_to : Int64?, stale : Bool do
     def live? : Bool
       valid_to.nil?
     end
+
+    def content? : Bool
+      space.nil?
+    end
   end
 
   # A directed, typed relation between two nodes. `valid_to` is nil while live.
-  record Edge, id : Int64, src : Int64, rel : String, dst : Int64,
+  # `space` is nil for edges inside shared content.
+  record Edge, id : Int64, space : String?, src : Int64, rel : String, dst : Int64,
     props : JSON::Any?, valid_from : Int64, valid_to : Int64? do
     def live? : Bool
       valid_to.nil?
