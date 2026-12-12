@@ -33,6 +33,12 @@ module Graphstolite
   # limit cut the walk short.
   record Subgraph, nodes : Array(Node), edges : Array(Edge), truncated : Bool
 
+  # A summary of one space for a model: its profile, what it holds, and how
+  # to use it. Counts are of live nodes and edges; kinds and relations in use
+  # but not declared are included with their counts.
+  record Description, space : String, profile : String, strict : Bool,
+    kinds : Hash(String, Int64), relations : Hash(String, Int64), guidance : String
+
   # `Graph#add` created a new node.
   record Created, node : Node
 

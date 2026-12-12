@@ -131,9 +131,10 @@ CREATE TABLE kg_edge (
   valid_from INTEGER NOT NULL, valid_to INTEGER
 );
 CREATE TABLE kg_vocab (
+  space TEXT NOT NULL REFERENCES kg_space(name),
   type TEXT NOT NULL CHECK (type IN ('kind', 'relation')),
   name TEXT NOT NULL, first_seen INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (type, name)
+  PRIMARY KEY (space, type, name)
 );
 CREATE INDEX kg_edge_src ON kg_edge(src, rel);
 CREATE INDEX kg_edge_dst ON kg_edge(dst, rel);
@@ -227,33 +228,46 @@ kinds:
   Document: { embed: none }
   Chunk:    { embed: body, chunker: paragraphs }
 relations:
-  mentions:   { from: [Memory, Fact, Chunk], to: [Entity], traverse: true }
-  part_of:    { from: [Chunk], to: [Document], traverse: true }
-  next:       { from: [Chunk], to: [Chunk], traverse: true }
+  mentions:   { from: [Memory, Fact, Chunk], to: [Entity] }
+  cites:      { from: [Memory, Fact], to: [Chunk, Document] }
+  related_to: { from: [Entity], to: [Entity] }
+  part_of:    { from: [Chunk], to: [Document] }
+  next:       { from: [Chunk], to: [Chunk] }
   supersedes: { from: [Memory, Fact], to: [Memory, Fact], traverse: false }
-scoring: { similarity: 1.0, hops: 0.3, recency: 0.1, confidence: 0.1 }
+scoring: { hop_decay: 0.5 }
 guidance: |
-  Store one idea per Memory. Link it to every Entity it concerns.
-  Supersede a Memory when it is no longer true; never delete.
+  Store one idea per Memory, and durable truths as Facts.
+  Link each to every Entity it concerns with `mentions`.
+  When something stops being true, add the new version with `supersedes`;
+  never delete.
 ```
 
 Behaviour:
 
 1. `embed`: `none`, `name`, `body` or `name_body`. Decides what text becomes the
-   entry.
-2. `resolve_by` and `match`: `add` first looks for an existing node by exact
-   name or alias (case-insensitive), then by vector similarity among live nodes
-   of that kind. At or above `match` it reuses the node. Between `ambiguous` and
-   `match` it returns candidates instead of choosing.
-3. `strict: true` rejects undeclared kinds and relations, and rejects a relation
-   between kinds it does not list. `strict: false` accepts them and records each
-   new name in `kg_vocab`, so a person can review what the model invented and
-   promote it.
-4. `traverse` marks relations that `find` and `expand` follow by default.
-5. `chunker` names the built-in chunker `ingest` applies to a source for that
+   entry. A kind that embeds its name refuses a node without one. Kinds not
+   declared (open profiles) embed the body, else the name. `update` keeps the
+   entry when the embedded text does not change.
+2. `resolve_by`, `match` and `ambiguous`: `add` first looks for an existing node
+   by exact name or alias (case-insensitive), then by vector similarity among
+   live nodes of that kind. At or above `match` it reuses the node. Between
+   `ambiguous` and `match` it returns candidates instead of choosing.
+3. `strict: true` refuses undeclared kinds and relations, and relations between
+   kinds a relation does not list, with a `ValidationError` whose `hint` lists
+   the valid choices. Undeclared names are refused before anything is
+   embedded. `strict: false` accepts them and counts each in `kg_vocab`, per
+   space, so a person can review what a model invented and promote it.
+4. `traverse: false` holds a relation back from retrieval unless named.
+   `supersedes` is always held back.
+5. `scoring.hop_decay` multiplies a reached node's score per hop.
+6. `chunker` names the built-in chunker `ingest` applies to a source for that
    kind.
-6. Changing a profile: additions are always allowed. Removing a kind or relation
-   that has live rows is refused. `strict` may be flipped.
+7. Binding: a space without a stored profile uses the built-in `open`
+   profile. Binding a profile stores it. Changing a stored profile may add
+   kinds and relations, and flip `strict`; removing one still used by live
+   rows of the space is refused. A readonly store cannot change a profile.
+8. `describe` returns the profile name, strictness, live counts per kind and
+   relation, and the guidance, for `graph_describe`.
 
 Built-in profiles:
 

@@ -69,11 +69,12 @@ module Graphstolite
         SQL
       <<-SQL,
         CREATE TABLE IF NOT EXISTS kg_vocab (
+          space      TEXT    NOT NULL REFERENCES kg_space(name),
           type       TEXT    NOT NULL CHECK (type IN ('kind', 'relation')),
           name       TEXT    NOT NULL,
           first_seen INTEGER NOT NULL,
           uses       INTEGER NOT NULL DEFAULT 0,
-          PRIMARY KEY (type, name)
+          PRIMARY KEY (space, type, name)
         )
         SQL
       "CREATE INDEX IF NOT EXISTS kg_edge_src ON kg_edge(src, rel)",

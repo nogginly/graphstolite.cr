@@ -4,10 +4,7 @@ module Graphstolite
     # return everything linked to it.
     HUB_CAP = 20
 
-    # Score multiplier per hop away from a similarity match.
-    HOP_DECAY = 0.5
-
-    # Relations never followed unless named in `rels`.
+    # Relations never followed unless named in `rels`, whatever the profile says.
     HISTORY_RELATIONS = %w[supersedes]
 
     # Finds the nodes most relevant to *query* in this space and in shared
@@ -16,7 +13,7 @@ module Graphstolite
     # Similarity seeds are restricted to live nodes of *kinds* (all kinds when
     # nil) scoring above *min_similarity*; a vector search always returns its
     # nearest entries, related or not. With *depth* above 0, their neighbours are added, scored by the
-    # originating seed's similarity times `HOP_DECAY` per hop. Neighbours without a body
+    # originating seed's similarity times the profile's `hop_decay` per hop. Neighbours without a body
     # connect results but are not returned themselves.
     #
     # Steps:
@@ -46,8 +43,8 @@ module Graphstolite
       hits
     end
 
-    # The neighbourhood of *ids* up to *depth* hops, over *rels* (all but
-    # history relations when nil). Returns at most *limit* nodes, including the
+    # The neighbourhood of *ids* up to *depth* hops, over *rels* (when nil, all
+    # but history relations and those the profile marks `traverse: false`). Returns at most *limit* nodes, including the
     # starting ones, and the edges between returned nodes.
     def expand(ids : Array(Int64), rels : Array(String)? = nil, depth : Int32 = 1,
                limit : Int32 = 50, include_retired : Bool = false) : Subgraph
@@ -142,7 +139,7 @@ module Graphstolite
         args << rels.to_json
       else
         sql += " AND e.rel NOT IN (SELECT value FROM json_each(?))"
-        args << HISTORY_RELATIONS.to_json
+        args << (HISTORY_RELATIONS + @profile.held_back_relations).uniq.to_json
       end
       sql += " ORDER BY e.id DESC LIMIT ?"
       args << HUB_CAP
@@ -175,7 +172,7 @@ module Graphstolite
     end
 
     # Seeds score their similarity; reached nodes score their origin seed's
-    # similarity decayed per hop. Reached nodes without a body are bridges and
+    # similarity times `hop_decay` per hop. Reached nodes without a body are bridges and
     # are dropped.
     private def rank(scope : Vecstolite::Scope, seeds : Hash(Int64, Float64),
                      reached : Hash(Int64, Reach)) : Array(Hit)
@@ -187,7 +184,7 @@ module Graphstolite
         next if seeds.has_key?(id)
         node = node_by_id(scope, id)
         next unless node && node.body
-        hits << Hit.new(node, seeds.fetch(reach.origin, 0.0) * HOP_DECAY ** reach.hops, reach.hops, reach.reason)
+        hits << Hit.new(node, seeds.fetch(reach.origin, 0.0) * @profile.scoring.hop_decay ** reach.hops, reach.hops, reach.reason)
       end
       hits.sort_by! { |hit| {-hit.score, hit.node.id} }
     end

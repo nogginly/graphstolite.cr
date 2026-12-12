@@ -16,20 +16,15 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 
-1. **Profiles** (§5): loading, strict validation, teaching errors, `kg_vocab`.
-   One profile per space, stored in `kg_space.profile`. `Graph.open` and
-   `Graph#space` gain a `profile` argument here, and the profile's `embed`
-   policy replaces the interim rule (body, else name). Profile `scoring` and
-   `traverse` replace `HOP_DECAY` and the default relation set in retrieval.
-2. **Resolution** (§5): exact, alias, vector and ambiguous matches.
+1. **Resolution** (§5): exact, alias, vector and ambiguous matches.
    `Link#to` also accepts a name here, resolved or created.
-3. **Ingest** (§10): chunk diff and staleness. Ingest is the content layer
+2. **Ingest** (§10): chunk diff and staleness. Ingest is the content layer
    (§4 rule 7): it alone writes content nodes and their edges, with `space`
    null. Staleness flags citing nodes in every space. Add a `find` spec
    that returns shared content, which needs ingested chunks with entries.
-4. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
-5. **Tool layer and skill** (§8).
-6. **CI workflow** using `make`.
+3. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
+4. **Tool layer and skill** (§8).
+5. **CI workflow** using `make`.
 
 ---
 
@@ -55,3 +50,7 @@ Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
     hit labelled by space.
 11. **Promotion.** Copy a node, with its links to shared content, from one
     space to another, recording where it came from.
+12. **Recency and confidence in scoring.** Profile weights for `last_used_at`
+    and `confidence`, alongside `hop_decay`.
+13. **Profile files from a directory.** Load project profiles from a folder,
+    beside the built-ins (§5, "who defines profiles").

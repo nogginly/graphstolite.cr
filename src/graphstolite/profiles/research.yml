@@ -1,0 +1,24 @@
+name: research
+version: 1
+strict: true
+kinds:
+  Source:   { embed: name, resolve_by: [name] }
+  Claim:    { embed: body }
+  Question: { embed: name, resolve_by: [name] }
+  Method:   { embed: name, resolve_by: [name] }
+  Document: { embed: none }
+  Chunk:    { embed: body, chunker: paragraphs }
+relations:
+  supports:    { from: [Claim, Source, Chunk], to: [Claim] }
+  contradicts: { from: [Claim], to: [Claim] }
+  answers:     { from: [Claim], to: [Question] }
+  uses:        { from: [Claim], to: [Method] }
+  cites:       { from: [Claim, Source], to: [Source, Chunk, Document] }
+  part_of:     { from: [Chunk], to: [Document] }
+  next:        { from: [Chunk], to: [Chunk] }
+  supersedes:  { from: [Claim], to: [Claim], traverse: false }
+scoring: { hop_decay: 0.5 }
+guidance: |
+  Record one claim per Claim node and link it to its Source with `cites`.
+  Before adding a claim, find existing claims on the topic; link a
+  disagreement with `contradicts` instead of replacing either side.

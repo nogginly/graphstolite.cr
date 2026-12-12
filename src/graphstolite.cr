@@ -3,6 +3,7 @@ require "vecstolite"
 
 require "./graphstolite/error"
 require "./graphstolite/records"
+require "./graphstolite/profile"
 require "./graphstolite/adapter"
 require "./graphstolite/schema"
 require "./graphstolite/graph"

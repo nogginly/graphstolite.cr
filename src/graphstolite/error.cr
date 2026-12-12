@@ -16,6 +16,16 @@ module Graphstolite
     end
   end
 
+  # A write does not fit the space's profile. `hint` lists the valid choices,
+  # in a form a model can act on.
+  class ValidationError < Error
+    getter hint : String
+
+    def initialize(problem : String, @hint : String)
+      super(@hint.empty? ? problem : "#{problem} #{@hint}")
+    end
+  end
+
   # An operation tried to change shared content from a space, or to link two
   # nodes that a space may not link.
   class OwnershipError < Error; end

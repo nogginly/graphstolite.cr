@@ -1,0 +1,10 @@
+name: open
+version: 1
+strict: false
+kinds: {}
+relations:
+  supersedes: { traverse: false }
+scoring: { hop_decay: 0.5 }
+guidance: |
+  Any kind and relation names are accepted and recorded, so they can be
+  reviewed and promoted into a strict profile. Reuse names already in use.

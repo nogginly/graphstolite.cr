@@ -1,0 +1,23 @@
+name: memory
+version: 1
+strict: true
+kinds:
+  Memory: { embed: body }
+  Fact: { embed: body }
+  Entity:
+    { embed: name, resolve_by: [name, alias], match: 0.85, ambiguous: 0.70 }
+  Document: { embed: none }
+  Chunk: { embed: body, chunker: paragraphs }
+relations:
+  mentions: { from: [Memory, Fact, Chunk], to: [Entity] }
+  cites: { from: [Memory, Fact], to: [Chunk, Document] }
+  related_to: { from: [Entity], to: [Entity] }
+  part_of: { from: [Chunk], to: [Document] }
+  next: { from: [Chunk], to: [Chunk] }
+  supersedes: { from: [Memory, Fact], to: [Memory, Fact], traverse: false }
+scoring: { hop_decay: 0.5 }
+guidance: |
+  Store one idea per Memory, and durable truths as Facts.
+  Link each to every Entity it concerns with `mentions`.
+  When something stops being true, add the new version with `supersedes`;
+  never delete.
