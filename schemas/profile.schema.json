@@ -1,0 +1,119 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/nogginly/graphstolite.cr/main/schemas/profile.schema.json",
+  "title": "Graphstolite profile",
+  "description": "The vocabulary and policy of one graph space: kinds, relations, embedding, resolution, scoring and guidance.",
+  "type": "object",
+  "required": ["name"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "description": "Profile name, shown by describe.",
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "description": "Version of this profile's content.",
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    },
+    "strict": {
+      "description": "true refuses undeclared kinds and relations. false accepts them and records them in kg_vocab.",
+      "type": "boolean",
+      "default": true
+    },
+    "kinds": {
+      "description": "Node kinds, by name.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/kind" },
+      "default": {}
+    },
+    "relations": {
+      "description": "Edge relations, by name.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/relation" },
+      "default": {}
+    },
+    "scoring": {
+      "description": "Retrieval scoring.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hop_decay": {
+          "description": "Score multiplier per hop away from a similarity match.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        }
+      }
+    },
+    "guidance": {
+      "description": "Instructions for a model, returned by describe.",
+      "type": "string",
+      "default": ""
+    }
+  },
+  "definitions": {
+    "kind": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "embed": {
+          "description": "Text that becomes the node's embedding entry.",
+          "enum": ["none", "name", "body", "name_body"],
+          "default": "body"
+        },
+        "resolve_by": {
+          "description": "Fields add compares to find an existing node.",
+          "type": "array",
+          "items": { "enum": ["name", "alias"] },
+          "uniqueItems": true,
+          "default": []
+        },
+        "match": {
+          "description": "Similarity at or above which add reuses an existing node.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.85
+        },
+        "ambiguous": {
+          "description": "Similarity at or above which, below match, add reports candidates.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.7
+        },
+        "chunker": {
+          "description": "Built-in chunker that ingest applies to sources of this kind.",
+          "type": "string"
+        }
+      }
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "description": "Allowed source kinds. Omit to allow any.",
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "to": {
+          "description": "Allowed target kinds. Omit to allow any.",
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "traverse": {
+          "description": "Whether retrieval follows this relation when none are named.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    }
+  }
+}

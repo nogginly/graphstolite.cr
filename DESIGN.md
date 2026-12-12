@@ -212,7 +212,8 @@ Rules:
 
 ## 5. Profiles
 
-A profile is a data file bound to one space and stored in that space's
+A profile is a YAML file, described by the JSON Schema in
+`schemas/profile.schema.json`, bound to one space and stored in that space's
 `kg_space.profile` column, so a file describes itself. Different spaces in one
 file may use different profiles, for example a strict `memory` profile for
 curated knowledge and the `open` profile for provisional extraction.

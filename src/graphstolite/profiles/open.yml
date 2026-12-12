@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/profile.schema.json
 name: open
 version: 1
 strict: false
