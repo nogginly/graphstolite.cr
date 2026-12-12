@@ -24,6 +24,15 @@ module Graphstolite
   # An edge to create together with a node, from that node to `to`.
   record Link, rel : String, to : Int64, props : JSON::Any? = nil
 
+  # A retrieval result. `hops` is 0 for a node found by similarity, and the
+  # walk distance for one reached by expansion. `reason` says why it was
+  # returned, in a form a model can read.
+  record Hit, node : Node, score : Float64, hops : Int32, reason : String
+
+  # The neighbourhood returned by `Graph#expand`. `truncated` is true when a
+  # limit cut the walk short.
+  record Subgraph, nodes : Array(Node), edges : Array(Edge), truncated : Bool
+
   # `Graph#add` created a new node.
   record Created, node : Node
 

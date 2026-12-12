@@ -16,20 +16,20 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 
-1. **Retrieval** (§7): `find`, `expand`, scoring, hub cap. Restricted to the
-   handle's space plus shared content (§9).
-2. **Profiles** (§5): loading, strict validation, teaching errors, `kg_vocab`.
+1. **Profiles** (§5): loading, strict validation, teaching errors, `kg_vocab`.
    One profile per space, stored in `kg_space.profile`. `Graph.open` and
    `Graph#space` gain a `profile` argument here, and the profile's `embed`
-   policy replaces the interim rule (body, else name).
-3. **Resolution** (§5): exact, alias, vector and ambiguous matches.
+   policy replaces the interim rule (body, else name). Profile `scoring` and
+   `traverse` replace `HOP_DECAY` and the default relation set in retrieval.
+2. **Resolution** (§5): exact, alias, vector and ambiguous matches.
    `Link#to` also accepts a name here, resolved or created.
-4. **Ingest** (§10): chunk diff and staleness. Ingest is the content layer
+3. **Ingest** (§10): chunk diff and staleness. Ingest is the content layer
    (§4 rule 7): it alone writes content nodes and their edges, with `space`
-   null. Staleness flags citing nodes in every space.
-5. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
-6. **Tool layer and skill** (§8).
-7. **CI workflow** using `make`.
+   null. Staleness flags citing nodes in every space. Add a `find` spec
+   that returns shared content, which needs ingested chunks with entries.
+4. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
+5. **Tool layer and skill** (§8).
+6. **CI workflow** using `make`.
 
 ---
 

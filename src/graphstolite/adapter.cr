@@ -40,6 +40,17 @@ module Graphstolite
       @store.add(text, vector: vector)
     end
 
+    # The *k* entries nearest *vector* among *allowed*, as entry id and cosine
+    # similarity, best first.
+    def search(vector : Vecstolite::Embedding, k : Int32, allowed : Set(Int64)) : Array({Int64, Float64})
+      @store.search_vector(vector, k: k, allowed: allowed).map { |hit| {hit.id, hit.score.to_f64} }
+    end
+
+    # Whether a restricted search over *size* entries takes the exact branch.
+    def exact_search?(size : Int32) : Bool
+      @store.exact_search?(size)
+    end
+
     # Tombstones an entry. Joins an open `transaction`.
     def delete_entry(id : Int64) : Bool
       @store.delete(id)

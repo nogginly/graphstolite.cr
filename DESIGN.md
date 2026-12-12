@@ -354,15 +354,22 @@ flowchart TD
 
 1. The query embedding, the `allowed` set build, the vector search and the
    expansion run inside one `Store#read`, so they see one state.
-2. Expansion is a recursive CTE over `kg_edge`, walking both directions of each
-   `traverse` relation, filtered on `valid_to IS NULL`. Retired nodes are not
-   reached unless `include_retired` is set.
-3. Each expanded node is capped (default 20 neighbours) so a hub entity cannot
-   return every node that mentions it.
-4. A `reason` string explains each non-seed hit ("mentions #7 cache", "next of
-   #12") so a model can judge relevance without a second call.
-5. `last_used_at` is updated in one batched write after the read, not during it,
-   so retrieval works on readonly stores.
+2. Seeds must score above `min_similarity` (default 0). A vector search always
+   returns its nearest entries, so without a floor unrelated nodes become seeds.
+3. Expansion is a breadth-first walk in Crystal, one query per node and hop,
+   in both directions, over edges of the handle's space and shared content.
+   Retired nodes are not reached unless `include_retired` is set. History
+   relations (`supersedes`) are followed only when named.
+4. Each node contributes at most `HUB_CAP` (20) neighbours per hop, newest
+   edges first, so a hub entity cannot return every node that mentions it. A
+   per-node cap is awkward in a recursive CTE, which is why the walk is in
+   Crystal.
+5. A reached node scores its originating seed's similarity times `HOP_DECAY`
+   (0.5) per hop. Profiles may replace these weights (§5 `scoring`).
+6. A `reason` string explains each hit ("similar 0.83", "mentions #7", "next
+   of #12") so a model can judge relevance without a second call.
+7. `last_used_at` is updated in one write after the read, not during it, so
+   retrieval works on readonly stores, where it is skipped.
 
 ## 8. Tools and skill
 

@@ -6,6 +6,7 @@ require "./graphstolite/records"
 require "./graphstolite/adapter"
 require "./graphstolite/schema"
 require "./graphstolite/graph"
+require "./graphstolite/retrieval"
 
 module Graphstolite
   # :nodoc:
