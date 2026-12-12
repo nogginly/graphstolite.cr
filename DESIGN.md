@@ -347,9 +347,10 @@ module Graphstolite
     def retire(id : Int64, replaced_by : Int64? = nil) : Nil
 
     def ingest(uri : String, content : String, title : String? = nil) : IngestReport
-    def verify : Array(Violation)
+    def verify(owns_all_entries : Bool = true) : Array(Violation)
     def maintain : MaintenanceAdvice
-    def export_markdown(io : IO) : Nil
+    def compact : Nil
+    def export_markdown(io : IO, include_retired : Bool = false) : Nil
     def close : Nil
   end
 end
@@ -518,22 +519,29 @@ flowchart TD
    one-word edit into a change to every later chunk.
 5. **Programmatic sources reuse the rule.** A code profile re-parses a changed
    file and replaces that source's nodes the same way, with no chunk step.
-6. **Compaction.** Retiring and replacing tombstone entries. `maintain` returns
-   advice (tombstone ratio against live count, estimated `compact!` cost) and
-   never compacts on its own in version 1, because `compact!` rebuilds the whole
-   index.
+6. **Compaction.** Retiring, updating and re-ingesting tombstone entries.
+   `maintain` reports live and tombstoned entries and recommends compaction
+   when tombstones are at least 100 and at least 25% of all entries. It never
+   compacts; `compact` does, for the whole file, when the caller chooses,
+   because Vecstolite's `compact!` rebuilds the whole index.
 
 ## 11. Verification and testing
 
-`verify` returns violations; it is the oracle for the specs and for runtime
-diagnostics:
+`verify` returns violations across the whole file, one per broken rule with
+the ids involved; it is the oracle for the specs and for runtime diagnostics:
 
-1. No edge references a missing node.
-2. Every live node whose kind embeds has a live entry, and every live entry
-   belongs to at most one live node.
-3. No live edge connects a retired node, except `supersedes` edges.
-4. Every kind and relation is declared when `strict` is true.
-5. Every `ukey` is unique within its source.
+1. `dangling_edge`: no edge names a missing node.
+2. `dead_entry` and `retired_entry`: a live node's entry exists and is live;
+   a retired node has none.
+3. `missing_entry`: every live node of a kind its profile embeds, and every
+   live chunk, has an entry.
+4. `orphan_entry`: every live entry belongs to a live node. Skipped with
+   `owns_all_entries: false` when the file is shared with other layers.
+5. `edge_to_retired`: no live edge touches a retired node, except
+   `supersedes`.
+6. `cross_space_edge`: an edge stays within its space and shared content.
+7. `undeclared`: under a strict profile, every live kind and relation is
+   declared (a profile can become strict after names were used).
 
 Specs:
 

@@ -61,6 +61,22 @@ module Graphstolite
       @store.delete(id)
     end
 
+    # Live entries in the store.
+    def live_entries : Int32
+      @store.size
+    end
+
+    # Deleted entries awaiting compaction.
+    def tombstones : Int32
+      @store.tombstones
+    end
+
+    # Purges tombstoned entries and rebuilds the index. Slow on large stores;
+    # raises inside `transaction` or `read`.
+    def compact : Nil
+      @store.compact!
+    end
+
     def embedder : Vecstolite::VectorEmbedder
       @store.embedder
     end

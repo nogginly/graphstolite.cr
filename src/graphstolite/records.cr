@@ -49,6 +49,14 @@ module Graphstolite
   record IngestReport, uri : String, document : Int64?, unchanged : Bool,
     kept : Int32, changed : Int32, added : Int32, removed : Int32, stale : Int32
 
+  # A broken integrity rule found by `Graph#verify`. `rule` names the rule;
+  # `ids` are the rows involved (nodes, edges or entries, as `detail` says).
+  record Violation, rule : String, detail : String, ids : Array(Int64)
+
+  # The state of the vector store's tombstones, from `Graph#maintain`.
+  record MaintenanceAdvice, live_entries : Int32, tombstones : Int32,
+    compact_recommended : Bool, reason : String
+
   # `Graph#add` created a new node.
   record Created, node : Node
 

@@ -16,9 +16,8 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 
-1. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
-2. **Tool layer and skill** (§8).
-3. **CI workflow** using `make`.
+1. **Tool layer and skill** (§8).
+2. **CI workflow** using `make`.
 
 ---
 
@@ -50,3 +49,7 @@ Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
     beside the built-ins (§5, "who defines profiles").
 14. **Remove a source.** Retire a source's document and chunks, flagging
     citers, without ingesting empty content.
+15. **Export shared content.** `export_markdown` writes one space; linked
+    chunks appear only as edge targets. A content export, by source, may help.
+16. **Compaction thresholds.** `COMPACT_MIN` (100) and `COMPACT_RATIO` (25%)
+    are guesses; measure `compact` cost against store size and tune them.
