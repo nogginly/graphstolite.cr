@@ -2,6 +2,7 @@ require "json"
 require "vecstolite"
 
 require "./graphstolite/error"
+require "./graphstolite/records"
 require "./graphstolite/adapter"
 require "./graphstolite/schema"
 require "./graphstolite/graph"

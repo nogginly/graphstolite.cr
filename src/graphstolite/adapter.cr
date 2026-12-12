@@ -28,6 +28,23 @@ module Graphstolite
       @store.read { |scope| yield scope }
     end
 
+    # Embeds *text*. Call outside `transaction`, so the embedder never runs
+    # while the write lock is held.
+    def embed(text : String) : Vecstolite::Embedding
+      @store.embedder.embed(text)
+    end
+
+    # Adds an entry with a precomputed vector and returns its id. Joins an
+    # open `transaction`.
+    def add_entry(text : String, vector : Vecstolite::Embedding) : Int64
+      @store.add(text, vector: vector)
+    end
+
+    # Tombstones an entry. Joins an open `transaction`.
+    def delete_entry(id : Int64) : Bool
+      @store.delete(id)
+    end
+
     def embedder : Vecstolite::VectorEmbedder
       @store.embedder
     end

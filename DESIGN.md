@@ -188,6 +188,9 @@ Rules:
 4. **Validity, not deletion.** Retiring sets `valid_to` and tombstones the
    entry. Edges are retired the same way. Nothing is deleted except by source
    replacement (§10).
+   Retiring a node retires every edge touching it. The one exception is the
+   `supersedes` edge added by a replacement, which stays live so history can
+   be walked from the current node.
 5. **A source owns what it produced.** `source_id` on nodes and edges is the
    unit of invalidation.
 6. **The table prefix is `kg_`**, independent of the shard's name, because it is
@@ -452,7 +455,7 @@ diagnostics:
 1. No edge references a missing node.
 2. Every live node whose kind embeds has a live entry, and every live entry
    belongs to at most one live node.
-3. No live edge connects a retired node.
+3. No live edge connects a retired node, except `supersedes` edges.
 4. Every kind and relation is declared when `strict` is true.
 5. Every `ukey` is unique within its source.
 

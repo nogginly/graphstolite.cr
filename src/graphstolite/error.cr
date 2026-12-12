@@ -6,4 +6,13 @@ module Graphstolite
   # version of Graphstolite, need a migration it does not have, or are missing
   # from a store opened readonly.
   class SchemaError < Error; end
+
+  # An operation named a node that does not exist or is no longer live.
+  class NodeNotFound < Error
+    getter id : Int64
+
+    def initialize(@id : Int64)
+      super("no live node ##{@id}")
+    end
+  end
 end

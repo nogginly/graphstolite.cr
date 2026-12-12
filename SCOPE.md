@@ -16,16 +16,16 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 
-1. **Nodes and edges** (§6): `add` without resolution, `link`, `get`,
-   `update`, `retire`.
-2. **Retrieval** (§7): `find`, `expand`, scoring, hub cap.
-3. **Profiles** (§5): loading, strict validation, teaching errors, `kg_vocab`.
-   `Graph.open` gains its `profile` argument here.
-4. **Resolution** (§5): exact, alias, vector and ambiguous matches.
-5. **Ingest** (§10): chunk diff and staleness.
-6. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
-7. **Tool layer and skill** (§8).
-8. **CI workflow** using `make`.
+1. **Retrieval** (§7): `find`, `expand`, scoring, hub cap.
+2. **Profiles** (§5): loading, strict validation, teaching errors, `kg_vocab`.
+   `Graph.open` gains its `profile` argument here, and the profile's `embed`
+   policy replaces the interim rule (body, else name).
+3. **Resolution** (§5): exact, alias, vector and ambiguous matches.
+   `Link#to` also accepts a name here, resolved or created.
+4. **Ingest** (§10): chunk diff and staleness.
+5. **Maintenance** (§11): `verify`, `maintain`, `export_markdown`.
+6. **Tool layer and skill** (§8).
+7. **CI workflow** using `make`.
 
 ---
 
