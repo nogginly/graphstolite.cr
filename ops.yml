@@ -1,0 +1,32 @@
+dependencies:
+  brew:
+    - crystal
+  custom:
+    - make deps
+hooks:
+  before:
+    - mkdir -p bin
+actions:
+  run:
+    command: make run ARGS="$*"
+    param_expansion: true
+    description: Compile and run the source file
+  clean:
+    command: make clean
+    description: Clear prior builds
+  wipe:
+    command: make wipe
+    description: Clear build caches and prior builds
+  lint:
+    command: make lint ARGS="$*"
+    param_expansion: true
+    description: Run Crystal source linter (ameba)
+  test:
+    command: make test ARGS="$*"
+    param_expansion: true
+    description: Run all tests (spectator)
+  format:
+    command: make format ARGS="$*"
+    param_expansion: true
+    description: Run Crystal source linter (ameba)
+    alias: fmt
