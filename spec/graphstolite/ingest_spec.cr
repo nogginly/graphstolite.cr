@@ -136,8 +136,9 @@ Spectator.describe "Graphstolite::Graph#ingest" do
     expect(report.added).to eq(2)
   end
 
-  it "refuses an unknown chunker, naming the built-ins" do
-    expect { graph.ingest(uri, text, chunker: "sentences") }.to raise_error(ArgumentError, /paragraphs/)
+  it "splits plain text at blank lines, ignoring extra whitespace" do
+    graph.ingest(uri, "  one  \n\n\n two \n \nthree")
+    expect(bodies).to eq(%w[one two three])
   end
 
   it "refuses to ingest on a readonly graph" do

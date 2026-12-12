@@ -50,9 +50,3 @@ Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
     beside the built-ins (§5, "who defines profiles").
 14. **Remove a source.** Retire a source's document and chunks, flagging
     citers, without ingesting empty content.
-15. **Profile `chunker` field.** Ingest writes shared content, which no single
-    space's profile governs, so it takes the chunker as an argument and the
-    profile field is unused. Remove it from profiles and the schema, or give
-    it a meaning.
-16. **More chunkers.** Only `paragraphs` exists; headings and fixed-size
-    windows are likely next.

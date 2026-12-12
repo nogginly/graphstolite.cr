@@ -8,7 +8,7 @@ kinds:
   Entity:
     { embed: name, resolve_by: [name, alias], match: 0.85, ambiguous: 0.70 }
   Document: { embed: none }
-  Chunk: { embed: body, chunker: paragraphs }
+  Chunk: { embed: body }
 relations:
   mentions: { from: [Memory, Fact, Chunk], to: [Entity] }
   cites: { from: [Memory, Fact], to: [Chunk, Document] }

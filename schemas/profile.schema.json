@@ -85,10 +85,6 @@
           "minimum": 0,
           "maximum": 1,
           "default": 0.7
-        },
-        "chunker": {
-          "description": "Built-in chunker that ingest applies to sources of this kind.",
-          "type": "string"
         }
       }
     },

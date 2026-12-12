@@ -5,29 +5,27 @@ module Graphstolite
     DOCUMENT_KIND = "Document"
     CHUNK_KIND    = "Chunk"
 
-    # Built-in chunkers, by name.
-    CHUNKERS = {
-      "paragraphs" => ->(content : String) { content.split(/\n\s*\n/).map(&.strip).reject(&.empty?) },
-    }
-
     # A stored chunk of a source, in order.
     private record StoredChunk, id : Int64, hash : String, entry_id : Int64?, position : Int32
 
     # Ingest's decision for one new chunk: keep, change or add.
     private record ChunkPlan, text : String, hash : String, old : StoredChunk?, changed : Bool
 
-    # Ingests *content* from *uri* into shared content, split by *chunker*.
-    # See `ingest(uri, chunks)`.
-    def ingest(uri : String, content : String, title : String? = nil,
-               chunker : String = "paragraphs") : IngestReport
-      split = CHUNKERS[chunker]? ||
-              raise ArgumentError.new("unknown chunker '#{chunker}'. built-in: #{CHUNKERS.keys.join(", ")}")
-      ingest(uri, split.call(content), title)
+    # Ingests *content* from *uri*, split into paragraphs at blank lines. A
+    # convenience for plain text; see `ingest(uri, chunks)`.
+    def ingest(uri : String, content : String, title : String? = nil) : IngestReport
+      ingest(uri, content.split(/\n\s*\n/).map(&.strip).reject(&.empty?), title)
     end
 
-    # Ingests pre-split *chunks* from *uri* into shared content: one Document
-    # node and one Chunk node per chunk, linked by `part_of` and `next`, with
-    # `space` nil so every space sees them.
+    # Ingests *chunks* from *uri* into shared content: one Document node and
+    # one Chunk node per chunk, linked by `part_of` and `next`, with `space`
+    # nil so every space sees them.
+    #
+    # The caller splits the content and is responsible for choosing a split
+    # that suits it. Re-ingest pairs chunks by text, so boundaries should follow
+    # the content's structure (headings, functions, pages), not its size: with
+    # fixed-size windows, a one-word edit shifts every later boundary, and every
+    # later chunk, and every citation of it, looks changed.
     #
     # Re-ingesting compares with what is stored:
     # - The same content is a no-op.

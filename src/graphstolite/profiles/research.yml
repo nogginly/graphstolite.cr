@@ -8,7 +8,7 @@ kinds:
   Question: { embed: name, resolve_by: [name] }
   Method:   { embed: name, resolve_by: [name] }
   Document: { embed: none }
-  Chunk:    { embed: body, chunker: paragraphs }
+  Chunk:    { embed: body }
 relations:
   supports:    { from: [Claim, Source, Chunk], to: [Claim] }
   contradicts: { from: [Claim], to: [Claim] }

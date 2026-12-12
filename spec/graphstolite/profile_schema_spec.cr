@@ -13,7 +13,7 @@ Spectator.describe "schemas/profile.schema.json" do
       version: 2
       strict: true
       kinds:
-        A: { embed: name_body, resolve_by: [name, alias], match: 0.9, ambiguous: 0.6, chunker: paragraphs }
+        A: { embed: name_body, resolve_by: [name, alias], match: 0.9, ambiguous: 0.6 }
       relations:
         r: { from: [A], to: [A], traverse: false }
       scoring: { hop_decay: 0.4 }

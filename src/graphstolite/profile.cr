@@ -32,8 +32,6 @@ module Graphstolite
       getter match : Float64 = 0.85
       # Similarity at or above which, below `match`, `add` reports candidates.
       getter ambiguous : Float64 = 0.70
-      # Built-in chunker that ingest applies to sources of this kind.
-      getter chunker : String? = nil
     end
 
     class RelationSpec

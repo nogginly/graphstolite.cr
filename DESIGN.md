@@ -227,7 +227,7 @@ kinds:
   Fact:     { embed: body }
   Entity:   { embed: name, resolve_by: [name, alias], match: 0.85, ambiguous: 0.70 }
   Document: { embed: none }
-  Chunk:    { embed: body, chunker: paragraphs }
+  Chunk:    { embed: body }
 relations:
   mentions:   { from: [Memory, Fact, Chunk], to: [Entity] }
   cites:      { from: [Memory, Fact], to: [Chunk, Document] }
@@ -271,13 +271,11 @@ Behaviour:
 4. `traverse: false` holds a relation back from retrieval unless named.
    `supersedes` is always held back.
 5. `scoring.hop_decay` multiplies a reached node's score per hop.
-6. `chunker` names the built-in chunker `ingest` applies to a source for that
-   kind.
-7. Binding: a space without a stored profile uses the built-in `open`
+6. Binding: a space without a stored profile uses the built-in `open`
    profile. Binding a profile stores it. Changing a stored profile may add
    kinds and relations, and flip `strict`; removing one still used by live
    rows of the space is refused. A readonly store cannot change a profile.
-8. `describe` returns the profile name, strictness, live counts per kind and
+7. `describe` returns the profile name, strictness, live counts per kind and
    relation, and the guidance, for `graph_describe`.
 
 Built-in profiles:
@@ -511,9 +509,15 @@ flowchart TD
    chunk stay live; edges into a retired one are retired. `find` returns the
    flag, and the model decides whether to trust the memory. `update` clears it.
    This is the one place the content layer writes to space nodes.
-4. **Programmatic sources reuse the rule.** A code profile re-parses a changed
+4. **The caller chunks.** `ingest(uri, chunks)` takes chunks the caller split,
+   because good boundaries depend on the content (headings, functions, pages)
+   and the harness knows what it is ingesting. `ingest(uri, content)` splits
+   plain text into paragraphs as a convenience. Boundaries should follow
+   structure, not size: pairing is by text, so fixed-size windows turn a
+   one-word edit into a change to every later chunk.
+5. **Programmatic sources reuse the rule.** A code profile re-parses a changed
    file and replaces that source's nodes the same way, with no chunk step.
-5. **Compaction.** Retiring and replacing tombstone entries. `maintain` returns
+6. **Compaction.** Retiring and replacing tombstone entries. `maintain` returns
    advice (tombstone ratio against live count, estimated `compact!` cost) and
    never compacts on its own in version 1, because `compact!` rebuilds the whole
    index.
