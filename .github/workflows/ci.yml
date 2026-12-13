@@ -42,6 +42,27 @@ jobs:
             bin/ameba
           key: ${{ matrix.os }}-crystal-${{ matrix.crystal }}-${{ hashFiles('shard.lock') }}
 
+      # Windows: Crystal links SQLite through an import library, which the
+      # runner lacks. Install the DLL with Chocolatey and build sqlite3.lib
+      # from its .def file with MSVC's lib.exe, as Vecstolite's CI does.
+      - name: Setup MSVC environment (Windows)
+        if: ${{ runner.os == 'Windows' }}
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install SQLite (Windows)
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          choco install sqlite --no-progress --params "/NoTools"
+          $sqlite = "C:\ProgramData\chocolatey\lib\SQLite\tools"
+          if (-not (Test-Path $sqlite)) { throw "SQLite not found at $sqlite" }
+          Push-Location $sqlite
+          lib.exe /machine:x64 /def:sqlite3.def /out:sqlite3.lib /name:sqlite3.dll
+          Pop-Location
+          "LIB=$sqlite;$env:LIB" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "LIBRARY_PATH=$sqlite" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $sqlite | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
       - name: Install dependencies
         run: make deps
 

@@ -90,8 +90,13 @@ When a field is added to `Profile`, add it to the schema too;
 `.github/workflows/ci.yml` runs on pushes and pull requests to `main`, using
 the same `make` targets as local development: `deps`, then `format
 ARGS=--check` and `lint` (once), `test`, and `run-samples`. It pins Crystal
-versions across Linux x86 and ARM and macOS, and runs the latest release as an
-early warning that may fail. To move a pinned version, edit the matrix.
+versions (1.20, 1.21, 1.22.3) across Linux x86 and ARM, macOS and Windows, and
+runs the latest release as an early warning that may fail. To move a pinned
+version, edit the matrix.
+
+On Windows, Crystal links SQLite through an import library the runner lacks,
+so the workflow installs SQLite with Chocolatey and builds `sqlite3.lib` with
+MSVC's `lib.exe` first. Building on Windows locally needs the same two steps.
 
 ## Contributions
 
