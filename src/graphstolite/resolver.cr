@@ -1,7 +1,7 @@
 module Graphstolite
   class Graph
     # Most candidates `Ambiguous` reports.
-    MAX_CANDIDATES = 5
+    private MAX_CANDIDATES = 5
 
     # The node `add` writes, once validated, embedded and resolved.
     private record Draft, kind : String, name : String?, body : String?, props : JSON::Any?,

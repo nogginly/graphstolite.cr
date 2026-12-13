@@ -51,7 +51,8 @@ Spectator.describe "schemas/profile.schema.json" do
   end
 
   it "is referenced by every built-in profile" do
-    Graphstolite::Profile::BUILTIN.each_value do |yaml|
+    Graphstolite::Profile.builtin_names.each do |name|
+      yaml = File.read(File.join(__DIR__, "../../src/graphstolite/profiles/#{name}.yml"))
       expect(yaml.lines.first).to eq("# yaml-language-server: $schema=../../../schemas/profile.schema.json")
     end
   end

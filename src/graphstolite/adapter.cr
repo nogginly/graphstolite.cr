@@ -1,4 +1,6 @@
 module Graphstolite
+  # :nodoc:
+  #
   # The only code that calls Vecstolite. Everything else in Graphstolite goes
   # through this class, so a change in Vecstolite's API changes this file alone.
   #

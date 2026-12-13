@@ -7,7 +7,7 @@ environment ?= dev
 
 .DEFAULT_GOAL := help
 
-.PHONY: help deplibs deps test lint format clean wipe run
+.PHONY: help deplibs deps test lint format docs clean wipe run
 
 # Show available targets (mirrors `ops` action list)
 help:
@@ -17,6 +17,7 @@ help:
 	@echo "  test                   Run all tests"
 	@echo "  lint                   Run Crystal source linter (ameba)"
 	@echo "  format                 Format Crystal sources"
+	@echo "  docs                   Generate API docs in docs/ (not committed)"
 	@echo "  clean                  Clear prior builds"
 	@echo "  wipe                   Clear build caches and prior builds"
 	@echo "  run                    Compile and run the source file"
@@ -52,6 +53,10 @@ lint:
 # Format Crystal sources
 format:
 	$(CRYSTAL) tool format src/ spec/ $(ARGS)
+
+# Generate API docs in docs/, which is git-ignored
+docs:
+	$(CRYSTAL) docs -o docs src/graphstolite.cr $(ARGS)
 
 # Clear prior builds
 clean:

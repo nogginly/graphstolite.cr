@@ -15,6 +15,7 @@ Command                        |Description
 `ops test`                     |Run the specs                                                                     
 `ops lint`                     |Run `ameba` on the source and specs                                               
 `ops fmt`                      |Format the source and specs                                                       
+`ops docs`                     |Generate API docs in `docs/` (git-ignored)                                        
 `ops clean`                    |Remove built tools in `bin/`                                                      
 `ops wipe`                     |In addition to cleaning, remove all compiler caches                               
 

@@ -2,10 +2,10 @@ module Graphstolite
   class Graph
     # Tombstones at or above this share of all entries make `maintain`
     # recommend compaction.
-    COMPACT_RATIO = 0.25
+    private COMPACT_RATIO = 0.25
 
     # Fewer tombstones than this never make compaction worth its rebuild.
-    COMPACT_MIN = 100
+    private COMPACT_MIN = 100
 
     # Checks the whole file's graph against its integrity rules and returns
     # every violation; an empty array means the file is consistent.

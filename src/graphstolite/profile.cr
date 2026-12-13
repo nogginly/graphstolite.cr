@@ -57,7 +57,7 @@ module Graphstolite
       end
     end
 
-    BUILTIN = {
+    private BUILTIN = {
       "memory"   => {{ read_file("#{__DIR__}/profiles/memory.yml") }},
       "research" => {{ read_file("#{__DIR__}/profiles/research.yml") }},
       "open"     => {{ read_file("#{__DIR__}/profiles/open.yml") }},
@@ -77,12 +77,17 @@ module Graphstolite
       from_yaml(yaml)
     end
 
+    # Names of the built-in profiles.
+    def self.builtin_names : Array(String)
+      BUILTIN.keys
+    end
+
     def self.load(path : String) : Profile
       from_yaml(File.read(path))
     end
 
     # Checks that every kind a relation names is declared, when strict.
-    def after_initialize
+    protected def after_initialize
       raise ArgumentError.new("profile name must not be empty") if @name.strip.empty?
       return unless @strict
       @relations.each do |rel, spec|
@@ -95,11 +100,8 @@ module Graphstolite
       end
     end
 
-    # Whether retrieval follows *rel* when no relations are named.
-    def traverse?(rel : String) : Bool
-      @relations[rel]?.try(&.traverse?) != false
-    end
-
+    # :nodoc:
+    #
     # Relations that retrieval follows only when named.
     def held_back_relations : Array(String)
       @relations.reject { |_, spec| spec.traverse? }.keys

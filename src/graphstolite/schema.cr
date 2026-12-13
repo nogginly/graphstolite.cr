@@ -1,4 +1,6 @@
 module Graphstolite
+  # :nodoc:
+  #
   # Creates and versions the `kg_*` tables in a store's file. The version is
   # kept in `kg_meta`, not in Vecstolite's own metadata.
   module Schema

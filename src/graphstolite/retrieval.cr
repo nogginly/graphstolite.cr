@@ -5,7 +5,7 @@ module Graphstolite
     HUB_CAP = 20
 
     # Relations never followed unless named in `rels`, whatever the profile says.
-    HISTORY_RELATIONS = %w[supersedes]
+    private HISTORY_RELATIONS = %w[supersedes]
 
     # Finds the nodes most relevant to *query* in this space and in shared
     # content, best first.

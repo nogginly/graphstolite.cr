@@ -248,8 +248,8 @@ module Graphstolite
       raise ArgumentError.new("space must not have surrounding spaces") if name != name.strip
     end
 
-    NODE_COLUMNS = "n.id, n.space, n.kind, n.name, n.body, n.props, s.uri, n.valid_from, n.valid_to, n.stale"
-    EDGE_COLUMNS = "id, space, src, rel, dst, props, valid_from, valid_to"
+    private NODE_COLUMNS = "n.id, n.space, n.kind, n.name, n.body, n.props, s.uri, n.valid_from, n.valid_to, n.stale"
+    private EDGE_COLUMNS = "id, space, src, rel, dst, props, valid_from, valid_to"
 
     private def check_word(value : String, what : String) : Nil
       raise ArgumentError.new("#{what} must not be empty") if value.strip.empty?

@@ -399,6 +399,10 @@ flowchart TD
 
 ## 8. Tools and skill
 
+Graphstolite defines no tools. A harness defines its own, shaped for its
+models, on top of the `Graph` API. This section is guidance for harness
+authors; the skill in `skills/graphstolite/` carries the same advice.
+
 Six tools for models, one for the harness:
 
 | Tool | Maps to | Notes |

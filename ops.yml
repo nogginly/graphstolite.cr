@@ -25,6 +25,10 @@ actions:
     command: make test ARGS="$*"
     param_expansion: true
     description: Run all tests (spectator)
+  docs:
+    command: make docs ARGS="$*"
+    param_expansion: true
+    description: Generate API docs in docs/ (not committed)
   format:
     command: make format ARGS="$*"
     param_expansion: true
