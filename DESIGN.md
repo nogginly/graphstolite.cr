@@ -5,7 +5,7 @@
 > [SCOPE.md](./SCOPE.md); a section here is revised when its implementation
 > lands or when building it changes the design.
 
-Depends on: Vecstolite `~> 0.8.0` (caller scopes and restricted search). See §2.
+Depends on: Vecstolite `~> 0.8.1` (caller scopes and restricted search). See §2.
 
 ## 1. Purpose and scope
 
@@ -34,10 +34,12 @@ Non-goals:
 4. Concurrent writers. One `Graph` per store, serialised by the caller, as
    Vecstolite requires.
 
-## 2. Vecstolite contract (0.8.0)
+## 2. Vecstolite contract (0.8)
 
-Requires Vecstolite `~> 0.8.0`, which released the extension points
-(`a3fc6d5`, "Extension points: caller scopes and restricted search").
+Requires Vecstolite `~> 0.8.1`. 0.8.0 released the extension points
+(`a3fc6d5`, "Extension points: caller scopes and restricted search"); 0.8.1
+encodes database paths in the SQLite connection URI, so absolute Windows paths
+and paths containing `+`, `#`, `?` or `%` open the right file.
 
 | Capability | Signature | Used for |
 |---|---|---|
@@ -62,7 +64,7 @@ Rules the shard must follow, from the 0.8.0 README:
    fibre while a block is open raises. `maintain` and `close` run outside
    scopes; one `Graph` is used from one fibre.
 5. **Foreign keys** into `vecsto_entries` use `ON DELETE SET NULL` (§4).
-6. **Tombstoned keys are not released until 0.8.1** (planned in `SCOPE.md`).
+6. **Tombstoned keys are not released yet** (open in Vecstolite's `SCOPE.md`).
    The shard does not use entry keys, so this does not affect it.
 
 **Isolation.** All calls to the table above go through

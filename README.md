@@ -24,7 +24,7 @@ relate and correct.
   keeps unchanged passages and flags anything that cited a passage that
   changed.
 
-Status: pre-1.0; the API may change. Requires Vecstolite `~> 0.8.0`.
+Status: pre-1.0; the API may change. Requires Vecstolite `~> 0.8.1`.
 
 ## Installation
 

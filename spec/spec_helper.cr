@@ -28,8 +28,10 @@ module SpecSupport
     FileUtils.rm_rf(File.dirname(path))
   end
 
-  # Runs SQL directly on the file, outside Graphstolite and Vecstolite.
+  # Runs SQL directly on the file, outside Graphstolite and Vecstolite. The
+  # path is form-encoded after `sqlite3:` so Windows drive letters and `+`,
+  # `#` or `%` in temporary paths open the right file.
   def self.raw(path : String, &)
-    DB.open("sqlite3://#{path}") { |db| yield db }
+    DB.open("sqlite3:#{URI.encode_www_form(path)}") { |db| yield db }
   end
 end

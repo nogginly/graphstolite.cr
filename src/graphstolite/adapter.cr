@@ -4,7 +4,8 @@ module Graphstolite
   # The only code that calls Vecstolite. Everything else in Graphstolite goes
   # through this class, so a change in Vecstolite's API changes this file alone.
   #
-  # Requires Vecstolite `~> 0.8.0` for caller scopes and restricted search.
+  # Requires Vecstolite `~> 0.8.1`: 0.8.0 for caller scopes and restricted
+  # search, 0.8.1 for database paths that open correctly on Windows.
   class Adapter
     alias Store = Vecstolite::Store(JSON::Any, JSON::Any)
 
