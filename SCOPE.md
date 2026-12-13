@@ -16,10 +16,9 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
 
-1. **README** for users of the shard.
-2. **Skill** in `skills/graphstolite/`, for agents writing code against the
+1. **Skill** in `skills/graphstolite/`, for agents writing code against the
    shard, with a section harness authors can adapt for tool prompts.
-3. **CI workflow** using `make`: `deps`, `lint`, `test`, `run-samples`.
+2. **CI workflow** using `make`: `deps`, `lint`, `test`, `run-samples`.
 
 ---
 
