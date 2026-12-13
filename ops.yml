@@ -29,6 +29,12 @@ actions:
     command: make docs ARGS="$*"
     param_expansion: true
     description: Generate API docs in docs/ (not committed)
+  build-samples:
+    command: make build-samples
+    description: Build samples/*.cr into bin/samples/
+  run-samples:
+    command: make run-samples
+    description: Build, then run every sample
   format:
     command: make format ARGS="$*"
     param_expansion: true

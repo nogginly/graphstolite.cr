@@ -16,6 +16,8 @@ Command                        |Description
 `ops lint`                     |Run `ameba` on the source and specs                                               
 `ops fmt`                      |Format the source and specs                                                       
 `ops docs`                     |Generate API docs in `docs/` (git-ignored)                                        
+`ops build-samples`            |Build `samples/*.cr` into `bin/samples/`                                          
+`ops run-samples`              |Build, then run every sample                                                      
 `ops clean`                    |Remove built tools in `bin/`                                                      
 `ops wipe`                     |In addition to cleaning, remove all compiler caches                               
 
@@ -28,10 +30,23 @@ Use `ops run samples/<SOURCEFILE>` to compile and run a specific source.
 
 ## Samples
 
-Each sample is named for what it shows, and runs with `LexicalEmbedder` by default, so
-none needs a model download. Some may support an option to use a different embedder.
+Each sample is one file in `samples/`, named for what it shows. All use
+Vecstolite's offline `LexicalEmbedder`, so none needs a model, and each writes a
+temporary database that it deletes on exit.
 
-> TODO
+Sample           |Shows
+-----------------|---------------------------------------------------------------
+`quickstart.cr`  |Open a graph, add linked nodes, find by meaning, expand links
+`memory.cr`      |Resolution of duplicates, links by name, history via `supersedes`
+`reference.cr`   |Ingest a document, cite a chunk, staleness on re-ingest
+`spaces.cr`      |Two spaces sharing ingested content but not each other's nodes
+`profile.cr`     |A custom YAML profile and the hints strict validation gives
+`maintenance.cr` |`verify`, `maintain` and `export_markdown`
+
+`ops build-samples` compiles them into `bin/samples/`, which catches API changes
+that break them; `ops run-samples` also runs each, stopping at the first that
+fails. Samples print what they did rather than asserting it: the specs are the
+tests. The README and the skill quote them, so keep the quoted parts in step.
 
 ---
 
