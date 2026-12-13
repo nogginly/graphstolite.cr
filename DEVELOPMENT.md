@@ -85,6 +85,14 @@ A profile outside this repository can point at the published copy:
 When a field is added to `Profile`, add it to the schema too;
 `spec/graphstolite/profile_schema_spec.cr` fails until both agree.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes and pull requests to `main`, using
+the same `make` targets as local development: `deps`, then `format
+ARGS=--check` and `lint` (once), `test`, and `run-samples`. It pins Crystal
+versions across Linux x86 and ARM and macOS, and runs the latest release as an
+early warning that may fail. To move a pinned version, edit the matrix.
+
 ## Contributions
 
 See [README](./README.md)

@@ -14,9 +14,7 @@ outstanding belongs here, because nobody greps a codebase for open questions.
 
 ## MUST FIX
 
-Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
-
-1. **CI workflow** using `make`: `deps`, `lint`, `test`, `run-samples`.
+Nothing outstanding.
 
 ---
 
@@ -52,3 +50,9 @@ Implementation, in order. Section numbers refer to [DESIGN.md](./DESIGN.md).
     chunks appear only as edge targets. A content export, by source, may help.
 16. **Compaction thresholds.** `COMPACT_MIN` (100) and `COMPACT_RATIO` (25%)
     are guesses; measure `compact` cost against store size and tune them.
+17. **Windows CI.** The Makefile assumes a POSIX shell, and SQLite needs an
+    import library on Windows (Vecstolite's CI builds one with MSVC). Add a
+    Windows job once the targets run there, or a separate job without `make`.
+18. **Minimum Crystal version.** CI pins 1.20 as the oldest version tested.
+    Neither shard declares a `crystal:` requirement in `shard.yml`; add one
+    once the oldest passing version is known.

@@ -1,5 +1,7 @@
 # Graphstolite
 
+[![CI](https://github.com/nogginly/graphstolite.cr/actions/workflows/ci.yml/badge.svg)](https://github.com/nogginly/graphstolite.cr/actions/workflows/ci.yml)
+
 A knowledge graph embedded vector store _shard_ for Crystal, backed by Vecstolite.
 
 > See [DISCLOSURE.md](./DISCLOSURE.md) for how AI is used in this project.
