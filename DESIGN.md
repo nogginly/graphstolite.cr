@@ -448,8 +448,7 @@ so the model learns the deduplication behaviour from use.
 6. Use the graph for relationship and recall questions. Read files for line-level
    questions.
 
-Tool sets are chosen per model tier by the harness. The shard supplies the
-definitions and does not decide the tier.
+Tool sets, their definitions and model tiers are the harness's choice.
 
 ## 9. Files and spaces
 
