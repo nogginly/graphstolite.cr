@@ -2,6 +2,7 @@
 require "../src/graphstolite"
 
 path = File.join(Dir.tempdir, "graphstolite-spaces.db")
+at_exit { File.delete?(path) } # after the graph is closed; Windows cannot delete an open file
 embedder = Vecstolite::LexicalEmbedder.new(256)
 
 Graphstolite::Graph.open(path, embedder, space: "curated", profile: Graphstolite::Profile.builtin("memory")) do |curated|
@@ -17,6 +18,4 @@ Graphstolite::Graph.open(path, embedder, space: "curated", profile: Graphstolite
     puts "#{space.space_name} (#{space.profile.name}): #{hits.map { |hit| "#{hit.node.kind} ##{hit.node.id}" }.join(", ")}"
   end
   puts "spaces: #{curated.spaces}"
-ensure
-  File.delete?(path)
 end

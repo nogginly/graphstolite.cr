@@ -2,6 +2,7 @@
 require "../src/graphstolite"
 
 path = File.join(Dir.tempdir, "graphstolite-profile.db")
+at_exit { File.delete?(path) } # after the graph is closed; Windows cannot delete an open file
 embedder = Vecstolite::LexicalEmbedder.new(256)
 
 recipes = Graphstolite::Profile.from_yaml(<<-YAML)
@@ -31,6 +32,4 @@ Graphstolite::Graph.open(path, embedder, profile: recipes) do |graph|
   end
 
   puts "describe: #{graph.describe.kinds}"
-ensure
-  File.delete?(path)
 end

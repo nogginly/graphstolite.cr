@@ -2,6 +2,7 @@
 require "../src/graphstolite"
 
 path = File.join(Dir.tempdir, "graphstolite-quickstart.db")
+at_exit { File.delete?(path) }                  # after the graph is closed; Windows cannot delete an open file
 embedder = Vecstolite::LexicalEmbedder.new(256) # offline; use a semantic embedder in real use
 profile = Graphstolite::Profile.builtin("memory")
 
@@ -16,6 +17,4 @@ Graphstolite::Graph.open(path, embedder, profile: profile) do |graph|
   graph.expand([hit.node.id]).edges.each do |edge|
     puts "linked: ##{edge.src} #{edge.rel} ##{edge.dst} (#{graph.get(edge.dst).try(&.name)})"
   end
-ensure
-  File.delete?(path)
 end
