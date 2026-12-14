@@ -16,4 +16,4 @@ development_dependencies:
 dependencies:
   vecstolite:
     github: nogginly/vecstolite.cr
-    version: "~> 0.8.0"
+    version: "~> 0.8.1"

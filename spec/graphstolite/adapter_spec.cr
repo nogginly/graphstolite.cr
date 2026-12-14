@@ -1,6 +1,6 @@
 require "../spec_helper"
 
-# The Vecstolite 0.8.0 behaviour Graphstolite relies on (DESIGN.md §2).
+# The Vecstolite 0.8 behaviour Graphstolite relies on (DESIGN.md §2).
 Spectator.describe Graphstolite::Adapter do
   let(path) { SpecSupport.tmp_db }
   let(adapter) { Graphstolite::Adapter.open(path, SpecSupport.embedder) }

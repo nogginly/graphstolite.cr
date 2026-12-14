@@ -2,6 +2,7 @@
 require "../src/graphstolite"
 
 path = File.join(Dir.tempdir, "graphstolite-reference.db")
+at_exit { File.delete?(path) } # after the graph is closed; Windows cannot delete an open file
 embedder = Vecstolite::LexicalEmbedder.new(256)
 
 doc = <<-TEXT
@@ -27,6 +28,4 @@ Graphstolite::Graph.open(path, embedder, profile: Graphstolite::Profile.builtin(
 
   graph.update(note.id, "Cached pages live for ten minutes")
   puts "after update, stale? #{graph.get(note.id).try(&.stale)}"
-ensure
-  File.delete?(path)
 end

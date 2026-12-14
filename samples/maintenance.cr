@@ -2,6 +2,7 @@
 require "../src/graphstolite"
 
 path = File.join(Dir.tempdir, "graphstolite-maintenance.db")
+at_exit { File.delete?(path) } # after the graph is closed; Windows cannot delete an open file
 embedder = Vecstolite::LexicalEmbedder.new(256)
 
 Graphstolite::Graph.open(path, embedder, profile: Graphstolite::Profile.builtin("memory")) do |graph|
@@ -17,6 +18,4 @@ Graphstolite::Graph.open(path, embedder, profile: Graphstolite::Profile.builtin(
 
   puts "export:"
   graph.export_markdown(STDOUT)
-ensure
-  File.delete?(path)
 end

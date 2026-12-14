@@ -22,5 +22,5 @@ shards:
 
   vecstolite:
     git: https://github.com/nogginly/vecstolite.cr.git
-    version: 0.8.0
+    version: 0.8.1
 

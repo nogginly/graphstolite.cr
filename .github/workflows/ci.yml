@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Pinned versions. `checks` runs formatting and lint once.
+          - { os: ubuntu-latest, crystal: "1.20" }
+          - { os: ubuntu-24.04-arm, crystal: "1.21" }
+          - { os: macos-latest, crystal: "1.22.3" }
+          - { os: ubuntu-latest, crystal: "1.22.3", checks: true }
+          - { os: windows-latest, crystal: "1.22.3" }
+          # Early warning for the next Crystal release; allowed to fail.
+          - { os: ubuntu-latest, crystal: latest, experimental: true }
+
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental == true }}
+    name: ${{ matrix.os }} / Crystal ${{ matrix.crystal }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ matrix.crystal }}
+
+      - name: Cache shards and tools
+        uses: actions/cache@v5
+        with:
+          path: |
+            lib
+            bin/ameba
+          key: ${{ matrix.os }}-crystal-${{ matrix.crystal }}-${{ hashFiles('shard.lock') }}
+
+      # Windows: Crystal links SQLite through an import library, which the
+      # runner lacks. Install the DLL with Chocolatey and build sqlite3.lib
+      # from its .def file with MSVC's lib.exe, as Vecstolite's CI does.
+      - name: Setup MSVC environment (Windows)
+        if: ${{ runner.os == 'Windows' }}
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install SQLite (Windows)
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          choco install sqlite --no-progress --params "/NoTools"
+          $sqlite = "C:\ProgramData\chocolatey\lib\SQLite\tools"
+          if (-not (Test-Path $sqlite)) { throw "SQLite not found at $sqlite" }
+          Push-Location $sqlite
+          lib.exe /machine:x64 /def:sqlite3.def /out:sqlite3.lib /name:sqlite3.dll
+          Pop-Location
+          "LIB=$sqlite;$env:LIB" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "LIBRARY_PATH=$sqlite" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $sqlite | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Install dependencies
+        run: make deps
+
+      - name: Check formatting
+        if: ${{ matrix.checks }}
+        run: make format ARGS=--check
+
+      - name: Lint
+        if: ${{ matrix.checks }}
+        run: make lint
+
+      - name: Test
+        run: make test
+
+      - name: Build and run samples
+        run: make run-samples
