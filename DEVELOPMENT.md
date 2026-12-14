@@ -54,8 +54,54 @@ tests. The README and the skill quote them, so keep the quoted parts in step.
 
 This section is for contributors. It describes the internal design in enough
 depth to orient an experienced Crystal developer who is new to the codebase.
+[DESIGN.md](./DESIGN.md) gives the full reasoning; this is the map.
 
-> TODO
+### Source layout
+
+`Graph` is one class split across files by concern, each reopening it:
+
+File              |Holds
+------------------|-------------------------------------------------------------
+`graph.cr`        |Opening, spaces and profile binding, `add`, `link`, `get`, `edges`, `update`, `retire`, validation helpers
+`resolver.cr`     |Matching an `add` or a named link target to an existing node; the write half of `add`
+`retrieval.cr`    |`find`, `expand`, the breadth-first walk, scoring
+`ingest.cr`       |Shared content: chunk pairing, staleness, the `next` chain
+`maintenance.cr`  |`verify`, `maintain`, `compact`, `export_markdown`
+`profile.cr`      |`Profile` and the built-in profiles in `profiles/*.yml`
+`records.cr`      |`Node`, `Edge`, `Hit` and the other result records
+`schema.cr`       |The `kg_*` tables and their version (`:nodoc:`)
+`adapter.cr`      |The only code that calls Vecstolite (`:nodoc:`)
+`error.cr`        |The error classes
+
+### Rules every write follows
+
+1. **Embed before the transaction.** Embedding can be slow, and the store's
+   write lock is held for the whole transaction.
+2. **Check before the first store write.** Inside the transaction, every
+   lookup and validation runs before `Adapter#add_entry` or `delete_entry`.
+   A failure after a store write makes Vecstolite rebuild its whole index on
+   rollback; a failure before it costs nothing.
+3. **One transaction per public call.** A node, its entry and its edges commit
+   together or not at all.
+4. **Never delete.** Retiring sets `valid_to` and tombstones the entry; only
+   ingest retires content, and only `compact` purges tombstones.
+
+### Ownership
+
+A `Graph` is a handle on one space. Every query filters on the handle's space
+or on shared content (`space IS NULL`), so a space never sees another's rows;
+another space's node is reported as not found. Only `ingest` writes shared
+content, and its one write into spaces is setting `stale` on nodes that cite a
+changed or removed chunk.
+
+### Specs
+
+Each spec file under `spec/graphstolite/` matches a concern above, plus
+`adapter_spec.cr`, which pins the Vecstolite behaviour the shard relies on.
+`SpecSupport` in `spec/spec_helper.cr` provides a temporary database path, the
+offline embedder, and `raw` for SQL outside the shard: specs use it to inspect
+rows and, in `maintenance_spec.cr`, to break the file on purpose for `verify`.
+Specs that use `raw` must touch `graph` first, so its tables exist.
 
 ## Profile schema
 

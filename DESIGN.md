@@ -1,9 +1,8 @@
 # Design
 
-> **Status: proposed design, implementation in progress.** This document
-> describes the target. Parts not yet built are listed in
-> [SCOPE.md](./SCOPE.md); a section here is revised when its implementation
-> lands or when building it changes the design.
+> **Status: describes 0.1.0.** Work not yet done is listed in
+> [SCOPE.md](./SCOPE.md); a section here is revised when that work changes
+> the design.
 
 Depends on: Vecstolite `~> 0.8.1` (caller scopes and restricted search). See §2.
 
@@ -576,36 +575,3 @@ ingest then recall, entity-resolution traps):
 
 Run on one local model of 27B or larger and one cloud model. Acceptance
 thresholds are set after the first run, not before.
-
-## 12. Build order
-
-| Step | Deliverable | Exit criterion |
-|---|---|---|
-| 0 | Shard skeleton pinned to Vecstolite 0.8.0; adapter and `kg_*` setup | setup spec passes |
-| 1 | Schema, adapter, `add` (no resolution), `link`, `get`, `retire`, `verify` | specs 1, 3, 5 |
-| 2 | `find` with `allowed`, `expand`, scoring | specs 6, 7 |
-| 3 | Profiles, resolution, strict validation, teaching errors | specs 2, 8 |
-| 4 | `ingest` with chunk diff, staleness | spec 4 |
-| 5 | Tools, skill, model evaluation | evaluation metrics recorded |
-| 6 | `code` profile as a stress test | substrate unchanged, or the change recorded |
-
-Step 6 exists to test the abstraction. If code needs a new table, the substrate
-is wrong somewhere.
-
-## 13. Open questions
-
-1. **Full-text.** Add an FTS5 index over `name` and `body` for exact-name
-   recall? Depends on FTS5 being compiled into the SQLite that `crystal-sqlite3`
-   links.
-2. **Raw read access.** Offer a read-only query tool to cloud-tier models later?
-   Deferred until evaluation shows intent tools are insufficient.
-3. **Ambiguity handling.** The shard returns candidates; the tool layer must
-   decide whether to ask the model, the user, or pick the best. Needs
-   evaluation evidence.
-4. **Entity embedding.** Embed an entity's name alone, or name with aliases?
-5. **Hub cap.** Default neighbour cap per node, and whether it is per relation.
-6. **`allowed` cost.** Rebuilding the allowed set per query at 10^5 entries is
-   unmeasured; a cached set keyed by kind and write counter is the likely fix.
-7. **Embedder changes.** A changed embedder invalidates every vector.
-   Vecstolite refuses to open; `graphstolite` needs a re-embed path from
-   `kg_node.body`, which is why `body` is stored.

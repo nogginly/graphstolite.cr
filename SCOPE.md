@@ -20,36 +20,39 @@ Nothing outstanding.
 
 ## WILL FIX
 
-1. **`code` profile stress test** (§12 step 6): confirm the substrate needs no
-   new table for deterministic, bulk-written sources.
-2. **Full-text search.** An FTS5 index over `name` and `body`, if the linked
-   SQLite has FTS5 (§13.1).
-3. **Read-only query tool** for cloud-tier models, if intent tools prove
-   insufficient (§13.2).
-4. **Ambiguity policy** in the tool layer: ask the model, ask the user, or pick
-   the best (§13.3).
-5. **Entity embedding**: name alone, or name with aliases (§13.4).
-6. **Hub cap default**, and whether it is per relation (§13.5).
-7. **`allowed` set cost** at 10^5 entries; cache keyed by kind and a write
-   counter if needed (§13.6).
-8. **Re-embedding** from `kg_node.body` after an embedder change (§13.7).
-9. **Wrap an open store.** §6 lists `Graph.new(store, profile)`. Vecstolite
-   0.8.0 does not expose whether a store is readonly, so only `Graph.open`
-   exists. Add it if a caller needs to share a store it opened itself.
-10. **Cross-space retrieval.** One `find` over several spaces of a file, each
-    hit labelled by space.
-11. **Promotion.** Copy a node, with its links to shared content, from one
+1. **`code` profile stress test.** Model a codebase (files, types, methods,
+   calls) as a profile fed by a parser, and confirm the substrate needs no new
+   table for deterministic, bulk-written sources.
+2. **Full-text search.** An FTS5 index over `name` and `body` for exact-name
+   recall, if the SQLite that crystal-sqlite3 links has FTS5.
+3. **Re-embedding.** A changed embedder invalidates every vector, and
+   Vecstolite refuses to open the store. Rebuild entries from `kg_node.body`
+   and `name`, which is why the text is stored on the node.
+4. **Entity embedding.** Embed a resolvable node's name alone, or with its
+   aliases.
+5. **Hub cap.** `HUB_CAP` (20 neighbours per node and hop) is a guess, and the
+   same for every relation; measure, and consider a per-relation cap.
+6. **`allowed` set cost.** `find` rebuilds the allowed entry set per query,
+   unmeasured at 10^5 entries; a cache keyed by kind and a write counter is the
+   likely fix.
+7. **Recency and confidence in scoring.** Profile weights for `last_used_at`
+   and `confidence`, alongside `hop_decay`.
+8. **Compaction thresholds.** `maintain`'s 100 tombstones and 25% are guesses;
+   measure `compact` cost against store size and tune them.
+9. **Cross-space retrieval.** One `find` over several spaces of a file, each
+   hit labelled by space.
+10. **Promotion.** Copy a node, with its links to shared content, from one
     space to another, recording where it came from.
-12. **Recency and confidence in scoring.** Profile weights for `last_used_at`
-    and `confidence`, alongside `hop_decay`.
-13. **Profile files from a directory.** Load project profiles from a folder,
-    beside the built-ins (§5, "who defines profiles").
-14. **Remove a source.** Retire a source's document and chunks, flagging
+11. **Remove a source.** Retire a source's document and chunks, flagging
     citers, without ingesting empty content.
-15. **Export shared content.** `export_markdown` writes one space; linked
+12. **Export shared content.** `export_markdown` writes one space; linked
     chunks appear only as edge targets. A content export, by source, may help.
-16. **Compaction thresholds.** `COMPACT_MIN` (100) and `COMPACT_RATIO` (25%)
-    are guesses; measure `compact` cost against store size and tune them.
-17. **Minimum Crystal version.** CI pins 1.20 as the oldest version tested.
-    Neither shard declares a `crystal:` requirement in `shard.yml`; add one
-    once the oldest passing version is known.
+13. **Profile files from a directory.** Load project profiles from a folder,
+    beside the built-ins.
+14. **Wrap an open store.** Only `Graph.open` exists, because Vecstolite does
+    not expose whether a store is readonly. Add a constructor taking an open
+    store if a caller needs to share one it opened itself.
+15. **Guidance for harness authors**, from evaluation with real models:
+    whether to resolve `Ambiguous` by asking the model, asking the user or
+    picking the best; and whether a read-only query tool helps cloud-tier
+    models beyond the intent tools.

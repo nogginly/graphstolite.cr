@@ -34,6 +34,7 @@ Status: pre-1.0; the API may change. Requires Vecstolite `~> 0.8.1`.
 dependencies:
   graphstolite:
     github: nogginly/graphstolite.cr
+    version: "~> 0.1.0"
 ```
 
 2. Run `shards install`

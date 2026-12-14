@@ -4,6 +4,8 @@ license: MPL2
 description: |
   A knowledge graph store (based on Vecstolite) for Crystal applications.
 
+crystal: ">= 1.20.0"
+
 authors:
   - nogginly <nogginly@icloud.com>
 
